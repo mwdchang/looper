@@ -1,7 +1,177 @@
 <script setup lang="ts">
-import HelloWorld from './components/HelloWorld.vue'
+import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { AcousticGuitarEngine } from './audio/guitarEngine'
+import ChordPicker from './components/ChordPicker.vue'
+import ChordTimeline, { type SlotSelection } from './components/ChordTimeline.vue'
+import StrumPatternSelector from './components/StrumPatternSelector.vue'
+import TransportBar from './components/TransportBar.vue'
+import { loadSavedConfig, padBars, saveConfig, type LoopPreset } from './theory/presets'
+import type { LoopConfig, PlayheadPosition } from './types/looper'
+
+const config = reactive<LoopConfig>(loadSavedConfig())
+const playhead = ref<PlayheadPosition>({ bar: 0, step: 0, isPlaying: false })
+const isLoadingAudio = ref(false)
+const audioError = ref<string | null>(null)
+const selectedSlot = ref<SlotSelection | null>(null)
+
+const engine = new AcousticGuitarEngine(config, (pos) => {
+  playhead.value = pos
+})
+
+watch(
+  config,
+  (next) => {
+    saveConfig(next)
+    engine.updateConfig(next)
+  },
+  { deep: true },
+)
+
+const selectedChord = computed(() => {
+  if (!selectedSlot.value) return null
+  const bar = config.bars[selectedSlot.value.barIndex]
+  return bar ? bar[selectedSlot.value.halfIndex] : null
+})
+
+const selectedBarSplit = computed(() => {
+  if (!selectedSlot.value) return false
+  const bar = config.bars[selectedSlot.value.barIndex]
+  return bar ? bar[1] !== null : false
+})
+
+async function togglePlay() {
+  audioError.value = null
+  if (playhead.value.isPlaying) {
+    engine.stop()
+    return
+  }
+
+  try {
+    isLoadingAudio.value = true
+    await engine.start()
+  } catch (err) {
+    audioError.value = err instanceof Error ? err.message : 'Unable to start audio playback.'
+  } finally {
+    isLoadingAudio.value = false
+  }
+}
+
+function applyPreset(preset: LoopPreset) {
+  config.bpm = preset.bpm
+  config.barCount = preset.barCount
+  config.patternId = preset.patternId
+  config.bars = padBars(preset.bars, 8)
+  selectedSlot.value = null
+}
+
+function toggleSplit(barIndex: number) {
+  const bar = config.bars[barIndex]
+  if (!bar) return
+  if (bar[1] !== null) {
+    config.bars[barIndex] = [bar[0], null]
+    if (selectedSlot.value?.barIndex === barIndex && selectedSlot.value.halfIndex === 1) {
+      selectedSlot.value = { barIndex, halfIndex: 0 }
+    }
+  } else {
+    config.bars[barIndex] = [bar[0], bar[0] ?? 'G']
+  }
+}
+
+function updateSlotChord(chord: string | null) {
+  if (!selectedSlot.value) return
+  const { barIndex, halfIndex } = selectedSlot.value
+  const current = config.bars[barIndex]
+  if (!current) return
+
+  if (halfIndex === 0) {
+    config.bars[barIndex] = [chord, current[1]]
+  } else {
+    config.bars[barIndex] = [current[0], chord]
+  }
+}
+
+async function previewChord(chord: string) {
+  try {
+    await engine.previewChord(chord)
+  } catch {
+    // Ignore preview errors before user gesture
+  }
+}
+
+function onKeyDown(event: KeyboardEvent) {
+  if (event.code !== 'Space') return
+  const tag = (event.target as HTMLElement | null)?.tagName
+  if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return
+  event.preventDefault()
+  void togglePlay()
+}
+
+onMounted(() => {
+  window.addEventListener('keydown', onKeyDown)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeyDown)
+  engine.dispose()
+})
 </script>
 
 <template>
-  <HelloWorld />
+  <div class="app-shell">
+    <header class="app-header">
+      <div>
+        <h1>Looper</h1>
+        <p class="subtitle">Steel-String Acoustic Backing Loops</p>
+      </div>
+      <span class="shortcut-hint">Spacebar: Play / Stop</span>
+    </header>
+
+    <div v-if="audioError" class="error-banner" role="alert">
+      {{ audioError }}
+    </div>
+
+    <main class="main-stack">
+      <TransportBar
+        :is-playing="playhead.isPlaying"
+        :is-loading-audio="isLoadingAudio"
+        :bpm="config.bpm"
+        :bar-count="config.barCount"
+        :volume-db="config.volumeDb"
+        @toggle-play="togglePlay"
+        @update:bpm="config.bpm = $event"
+        @update:bar-count="config.barCount = $event"
+        @update:volume-db="config.volumeDb = $event"
+        @apply-preset="applyPreset"
+      />
+
+      <StrumPatternSelector
+        :pattern-id="config.patternId"
+        :active-step="playhead.step"
+        :is-playing="playhead.isPlaying"
+        @update:pattern-id="config.patternId = $event"
+      />
+
+      <ChordTimeline
+        :bars="config.bars"
+        :bar-count="config.barCount"
+        :active-bar="playhead.bar"
+        :active-step="playhead.step"
+        :is-playing="playhead.isPlaying"
+        :selected-slot="selectedSlot"
+        @select-slot="selectedSlot = $event"
+        @toggle-split="toggleSplit"
+      />
+
+      <ChordPicker
+        v-if="selectedSlot"
+        :bar-index="selectedSlot.barIndex"
+        :half-index="selectedSlot.halfIndex"
+        :is-split="selectedBarSplit"
+        :current-chord="selectedChord"
+        @update-chord="updateSlotChord"
+        @preview-chord="previewChord"
+        @close="selectedSlot = null"
+      />
+    </main>
+  </div>
 </template>
