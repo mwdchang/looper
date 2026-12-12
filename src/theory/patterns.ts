@@ -88,12 +88,15 @@ export function computeStrumEvents(
   baseTime: number,
   bpm: number,
   randomFn: () => number = Math.random,
+  humanize = 0.35,
 ): ScheduledGuitarEvent[] {
   if (voicing.length === 0) return []
 
+  const h = Math.max(0, Math.min(1, humanize))
   const beatDuration = 60 / Math.max(40, bpm)
-  const jitter = () => (randomFn() - 0.5) * 0.007 // ±3.5 ms
-  const velJitter = () => (randomFn() - 0.5) * 0.08
+  const jitter = () => (randomFn() - 0.5) * 0.032 * h // up to ±16 ms at 100%
+  const velJitter = () => (randomFn() - 0.5) * 0.34 * h // up to ±0.17 at 100%
+  const spreadFactor = Math.max(0.35, 1 + (randomFn() - 0.5) * 0.8 * h) // up to ±40% strum speed variation
 
   if (step.kind === 'chuck') {
     return [
@@ -135,7 +138,7 @@ export function computeStrumEvents(
   if (step.kind === 'up') {
     // Up-strums naturally brush the top 3-4 treble strings from high to low
     const topStrings = voicing.slice(-Math.min(4, voicing.length)).reverse()
-    const totalSpread = Math.min(0.022, beatDuration * 0.045)
+    const totalSpread = Math.min(0.022, beatDuration * 0.045) * spreadFactor
     const perString = topStrings.length > 1 ? totalSpread / (topStrings.length - 1) : 0
 
     return topStrings.map((note, idx) => ({
@@ -148,7 +151,7 @@ export function computeStrumEvents(
   }
 
   // Down-strum: low-to-high across all sounded strings
-  const totalSpread = Math.min(0.032, beatDuration * 0.065)
+  const totalSpread = Math.min(0.032, beatDuration * 0.065) * spreadFactor
   const perString = voicing.length > 1 ? totalSpread / (voicing.length - 1) : 0
 
   return voicing.map((note, idx) => ({

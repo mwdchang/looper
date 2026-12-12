@@ -5,10 +5,20 @@ import ChordPicker from './components/ChordPicker.vue'
 import ChordTimeline, { type SlotSelection } from './components/ChordTimeline.vue'
 import StrumPatternSelector from './components/StrumPatternSelector.vue'
 import TransportBar from './components/TransportBar.vue'
-import { loadSavedConfig, padBars, saveConfig, type LoopPreset } from './theory/presets'
+import {
+  deleteUserLoop,
+  loadSavedConfig,
+  loadSavedLoops,
+  padBars,
+  saveConfig,
+  saveUserLoop,
+  type LoopPreset,
+  type SavedLoop,
+} from './theory/presets'
 import type { LoopConfig, PlayheadPosition } from './types/looper'
 
 const config = reactive<LoopConfig>(loadSavedConfig())
+const savedLoops = ref<SavedLoop[]>(loadSavedLoops())
 const playhead = ref<PlayheadPosition>({ bar: 0, step: 0, isPlaying: false })
 const isLoadingAudio = ref(false)
 const audioError = ref<string | null>(null)
@@ -60,8 +70,28 @@ function applyPreset(preset: LoopPreset) {
   config.bpm = preset.bpm
   config.barCount = preset.barCount
   config.patternId = preset.patternId
-  config.bars = padBars(preset.bars, 8)
+  config.bars = padBars(preset.bars, 16)
   selectedSlot.value = null
+}
+
+function handleSaveLoop(name: string) {
+  savedLoops.value = saveUserLoop(name, config)
+}
+
+function handleLoadSavedLoop(loop: SavedLoop) {
+  config.bpm = loop.bpm
+  config.barCount = loop.barCount
+  config.patternId = loop.patternId
+  config.volumeDb = loop.volumeDb
+  config.tone = loop.tone
+  config.reverbWet = loop.reverbWet
+  config.humanize = loop.humanize
+  config.bars = padBars(loop.bars, 16)
+  selectedSlot.value = null
+}
+
+function handleDeleteSavedLoop(id: string) {
+  savedLoops.value = deleteUserLoop(id)
 }
 
 function toggleSplit(barIndex: number) {
@@ -137,11 +167,21 @@ onBeforeUnmount(() => {
         :bpm="config.bpm"
         :bar-count="config.barCount"
         :volume-db="config.volumeDb"
+        :tone="config.tone"
+        :reverb-wet="config.reverbWet"
+        :humanize="config.humanize"
+        :saved-loops="savedLoops"
         @toggle-play="togglePlay"
         @update:bpm="config.bpm = $event"
         @update:bar-count="config.barCount = $event"
         @update:volume-db="config.volumeDb = $event"
+        @update:tone="config.tone = $event"
+        @update:reverb-wet="config.reverbWet = $event"
+        @update:humanize="config.humanize = $event"
         @apply-preset="applyPreset"
+        @save-loop="handleSaveLoop"
+        @load-saved-loop="handleLoadSavedLoop"
+        @delete-saved-loop="handleDeleteSavedLoop"
       />
 
       <StrumPatternSelector

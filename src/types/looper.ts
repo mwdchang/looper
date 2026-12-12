@@ -28,10 +28,16 @@ export interface StrumPattern {
 
 export interface LoopConfig {
   bpm: number
-  barCount: 4 | 8
+  barCount: 4 | 8 | 16
   bars: BarSlot[]
   patternId: string
   volumeDb: number
+  /** 0 = darkest/warmest, 100 = brightest */
+  tone: number
+  /** Room reverb wet mix from 0 to 0.45 */
+  reverbWet: number
+  /** 0 = quantized/robotic, 100 = loose human timing & tone variation */
+  humanize: number
 }
 
 export interface PlayheadPosition {

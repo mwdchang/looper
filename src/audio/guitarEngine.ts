@@ -14,6 +14,7 @@ export class AcousticGuitarEngine {
   private chuckSynth: Tone.NoiseSynth | null = null
   private chuckFilter: Tone.Filter | null = null
   private eq: Tone.EQ3 | null = null
+  private toneFilter: Tone.Filter | null = null
   private compressor: Tone.Compressor | null = null
   private reverb: Tone.Reverb | null = null
   private volumeNode: Tone.Volume | null = null
@@ -37,31 +38,37 @@ export class AcousticGuitarEngine {
     this.loadPromise = (async () => {
       this.limiter = new Tone.Limiter(-1).toDestination()
       this.volumeNode = new Tone.Volume(this.config.volumeDb).connect(this.limiter)
-      this.reverb = new Tone.Reverb({ decay: 1.15, wet: 0.16 }).connect(this.volumeNode)
+      this.reverb = new Tone.Reverb({ decay: 1.25, wet: this.config.reverbWet }).connect(this.volumeNode)
       this.compressor = new Tone.Compressor({
         threshold: -18,
         ratio: 2.5,
-        attack: 0.01,
-        release: 0.15,
+        attack: 0.012,
+        release: 0.16,
       }).connect(this.reverb)
-      this.eq = new Tone.EQ3({
-        low: 1.0,
-        mid: -1.5,
-        high: 1.8,
-        lowFrequency: 220,
-        highFrequency: 3200,
+      this.toneFilter = new Tone.Filter({
+        type: 'lowpass',
+        frequency: 3200,
+        rolloff: -12,
+        Q: 0.5,
       }).connect(this.compressor)
+      this.eq = new Tone.EQ3({
+        low: 2.2,
+        mid: 0.3,
+        high: -2.6,
+        lowFrequency: 240,
+        highFrequency: 3000,
+      }).connect(this.toneFilter)
 
       this.chuckFilter = new Tone.Filter({
         type: 'bandpass',
-        frequency: 1150,
+        frequency: 1050,
         Q: 1.1,
       }).connect(this.eq)
 
       this.chuckSynth = new Tone.NoiseSynth({
         noise: { type: 'pink' },
         envelope: {
-          attack: 0.002,
+          attack: 0.003,
           decay: 0.045,
           sustain: 0,
           release: 0.02,
@@ -71,9 +78,11 @@ export class AcousticGuitarEngine {
       this.sampler = new Tone.Sampler({
         urls: GUITAR_SAMPLE_URLS,
         baseUrl: getGuitarSamplesBaseUrl(),
-        attack: 0.004,
-        release: 0.35,
+        attack: 0.012,
+        release: 0.4,
       }).connect(this.eq)
+
+      this.applyToneSettings()
 
       await Tone.loaded()
     })()
@@ -91,7 +100,33 @@ export class AcousticGuitarEngine {
     transport.bpm.value = this.config.bpm
 
     if (this.volumeNode) {
-      this.volumeNode.volume.value = this.config.volumeDb
+      this.volumeNode.volume.rampTo(this.config.volumeDb, 0.04)
+    }
+
+    this.applyToneSettings()
+  }
+
+  private getBaseToneCutoff(): number {
+    const t = Math.max(0, Math.min(100, this.config.tone)) / 100
+    // Exponential sweep from warm 1.8 kHz up to open 9.5 kHz (tone=30 -> ~2.9 kHz)
+    return 1800 * Math.pow(9500 / 1800, t)
+  }
+
+  private applyToneSettings(): void {
+    const t = Math.max(0, Math.min(100, this.config.tone)) / 100
+
+    if (this.toneFilter) {
+      this.toneFilter.frequency.rampTo(this.getBaseToneCutoff(), 0.05)
+    }
+
+    if (this.eq) {
+      this.eq.low.rampTo(3.0 - t * 2.5, 0.05)
+      this.eq.mid.rampTo(0.8 - t * 1.8, 0.05)
+      this.eq.high.rampTo(-4.5 + t * 6.5, 0.05)
+    }
+
+    if (this.reverb) {
+      this.reverb.wet.rampTo(Math.max(0, Math.min(0.45, this.config.reverbWet)), 0.05)
     }
   }
 
@@ -182,7 +217,21 @@ export class AcousticGuitarEngine {
       this.sampler.releaseAll(time)
     }
 
-    const events = computeStrumEvents(voicing, step, time, this.config.bpm)
+    const humanize = Math.max(0, Math.min(100, this.config.humanize)) / 100
+
+    if (this.toneFilter && humanize > 0) {
+      const toneDrift = 1 + (Math.random() - 0.5) * 0.48 * humanize
+      this.toneFilter.frequency.setValueAtTime(this.getBaseToneCutoff() * toneDrift, time)
+    }
+
+    const events = computeStrumEvents(
+      voicing,
+      step,
+      time,
+      this.config.bpm,
+      Math.random,
+      humanize,
+    )
     for (const ev of events) {
       if (ev.type === 'chuck') {
         this.chuckSynth?.triggerAttackRelease(ev.duration, ev.time, ev.velocity * 0.55)
@@ -198,6 +247,7 @@ export class AcousticGuitarEngine {
     this.chuckSynth?.dispose()
     this.chuckFilter?.dispose()
     this.eq?.dispose()
+    this.toneFilter?.dispose()
     this.compressor?.dispose()
     this.reverb?.dispose()
     this.volumeNode?.dispose()

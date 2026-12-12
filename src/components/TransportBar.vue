@@ -1,24 +1,49 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import { LOOP_PRESETS, type LoopPreset } from '../theory/presets'
+import { LOOP_PRESETS, type LoopPreset, type SavedLoop } from '../theory/presets'
 
 const props = defineProps<{
   isPlaying: boolean
   isLoadingAudio: boolean
   bpm: number
-  barCount: 4 | 8
+  barCount: 4 | 8 | 16
   volumeDb: number
+  tone: number
+  reverbWet: number
+  humanize: number
+  savedLoops: SavedLoop[]
 }>()
 
 const emit = defineEmits<{
   togglePlay: []
   'update:bpm': [value: number]
-  'update:barCount': [value: 4 | 8]
+  'update:barCount': [value: 4 | 8 | 16]
   'update:volumeDb': [value: number]
+  'update:tone': [value: number]
+  'update:reverbWet': [value: number]
+  'update:humanize': [value: number]
   applyPreset: [preset: LoopPreset]
+  saveLoop: [name: string]
+  loadSavedLoop: [loop: SavedLoop]
+  deleteSavedLoop: [id: string]
 }>()
 
 const tapTimes = ref<number[]>([])
+const isSaving = ref(false)
+const saveName = ref('')
+
+function openSaveForm() {
+  isSaving.value = true
+  saveName.value = ''
+}
+
+function submitSave() {
+  const trimmed = saveName.value.trim()
+  if (!trimmed) return
+  emit('saveLoop', trimmed)
+  isSaving.value = false
+  saveName.value = ''
+}
 
 function handleTapTempo() {
   const now = performance.now()
@@ -39,9 +64,14 @@ function handleTapTempo() {
 
 function onPresetChange(event: Event) {
   const select = event.target as HTMLSelectElement
-  const preset = LOOP_PRESETS.find((p) => p.id === select.value)
-  if (preset) {
-    emit('applyPreset', preset)
+  const value = select.value
+  if (value.startsWith('saved:')) {
+    const id = value.slice('saved:'.length)
+    const loop = props.savedLoops.find((l) => l.id === id)
+    if (loop) emit('loadSavedLoop', loop)
+  } else {
+    const preset = LOOP_PRESETS.find((p) => p.id === value)
+    if (preset) emit('applyPreset', preset)
   }
   select.value = ''
 }
@@ -101,7 +131,62 @@ function onPresetChange(event: Event) {
           >
             8 Bars
           </button>
+          <button
+            type="button"
+            :class="{ active: barCount === 16 }"
+            @click="emit('update:barCount', 16)"
+          >
+            16 Bars
+          </button>
         </div>
+      </div>
+
+      <div class="control-group volume-group">
+        <div class="control-label">
+          <span>Tone</span>
+          <span>{{ tone <= 35 ? 'Warm' : tone >= 70 ? 'Bright' : 'Balanced' }}</span>
+        </div>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          :value="tone"
+          aria-label="Guitar Tone"
+          @input="emit('update:tone', Number(($event.target as HTMLInputElement).value))"
+        />
+      </div>
+
+      <div class="control-group volume-group">
+        <div class="control-label">
+          <span>Room</span>
+          <span>{{ Math.round((reverbWet / 0.45) * 100) }}%</span>
+        </div>
+        <input
+          type="range"
+          min="0"
+          max="0.45"
+          step="0.01"
+          :value="reverbWet"
+          aria-label="Room Reverb"
+          @input="emit('update:reverbWet', Number(($event.target as HTMLInputElement).value))"
+        />
+      </div>
+
+      <div class="control-group volume-group">
+        <div class="control-label">
+          <span>Humanize</span>
+          <span>{{ humanize }}%</span>
+        </div>
+        <input
+          type="range"
+          min="0"
+          max="100"
+          step="1"
+          :value="humanize"
+          aria-label="Humanize Timing and Tone"
+          @input="emit('update:humanize', Number(($event.target as HTMLInputElement).value))"
+        />
       </div>
 
       <div class="control-group volume-group">
@@ -121,13 +206,64 @@ function onPresetChange(event: Event) {
       </div>
 
       <div class="control-group preset-group">
-        <label class="control-label" for="preset-select">Starter Presets</label>
-        <select id="preset-select" class="preset-select" @change="onPresetChange">
-          <option value="" selected disabled>Load a progression...</option>
-          <option v-for="preset in LOOP_PRESETS" :key="preset.id" :value="preset.id">
-            {{ preset.name }}
-          </option>
-        </select>
+        <label class="control-label" for="preset-select">Presets &amp; Saved</label>
+        <div class="preset-actions">
+          <select id="preset-select" class="preset-select" @change="onPresetChange">
+            <option value="" selected disabled>Load a loop...</option>
+            <optgroup v-if="savedLoops.length > 0" label="My Saved Loops">
+              <option v-for="loop in savedLoops" :key="loop.id" :value="`saved:${loop.id}`">
+                {{ loop.name }} ({{ loop.bpm }} BPM)
+              </option>
+            </optgroup>
+            <optgroup label="Starter Presets">
+              <option v-for="preset in LOOP_PRESETS" :key="preset.id" :value="preset.id">
+                {{ preset.name }}
+              </option>
+            </optgroup>
+          </select>
+          <button
+            v-if="!isSaving"
+            type="button"
+            class="btn-secondary"
+            @click="openSaveForm"
+          >
+            Save Loop
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <form v-if="isSaving" class="save-loop-row" @submit.prevent="submitSave">
+      <input
+        v-model="saveName"
+        type="text"
+        class="custom-input"
+        placeholder="Name this loop (saves chords + dials)..."
+        autofocus
+      />
+      <button type="submit" class="btn-primary-sm" :disabled="!saveName.trim()">Save</button>
+      <button type="button" class="btn-secondary" @click="isSaving = false">Cancel</button>
+    </form>
+
+    <div v-if="savedLoops.length > 0" class="saved-loops-strip">
+      <span class="saved-strip-label">Saved:</span>
+      <div v-for="loop in savedLoops" :key="loop.id" class="saved-chip">
+        <button
+          type="button"
+          class="saved-chip-load"
+          @click="emit('loadSavedLoop', loop)"
+        >
+          {{ loop.name }}
+        </button>
+        <button
+          type="button"
+          class="saved-chip-del"
+          :title="`Delete ${loop.name}`"
+          :aria-label="`Delete ${loop.name}`"
+          @click="emit('deleteSavedLoop', loop.id)"
+        >
+          ×
+        </button>
       </div>
     </div>
   </section>

@@ -1,18 +1,18 @@
 :root {
-  --bg: #141311;
-  --panel: #1d1b18;
-  --panel-elevated: #27241f;
-  --border: #36312a;
-  --text: #f5f2eb;
-  --muted: #9e9689;
-  --accent: #e59838;
-  --accent-bright: #f4b860;
-  --accent-soft: rgba(229, 152, 56, 0.16);
-  --danger: #d9534f;
+  --bg: #f6f3ee;
+  --panel: #ffffff;
+  --panel-elevated: #f2ede5;
+  --border: #ddd5c9;
+  --text: #1f1c18;
+  --muted: #6e6559;
+  --accent: #c9741a;
+  --accent-bright: #a85b0a;
+  --accent-soft: rgba(201, 116, 26, 0.14);
+  --danger: #c93b36;
   font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background-color: var(--bg);
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 * {
@@ -22,7 +22,7 @@
 body {
   margin: 0;
   min-height: 100vh;
-  background: radial-gradient(circle at top center, #221e19 0%, #141311 65%);
+  background: radial-gradient(circle at top center, #ffffff 0%, #f6f3ee 70%);
 }
 
 button,
@@ -78,6 +78,7 @@ select {
   border: 1px solid var(--border);
   border-radius: 14px;
   padding: 18px 20px;
+  box-shadow: 0 2px 8px rgba(31, 28, 24, 0.04);
 }
 
 .section-header h2 {
@@ -93,9 +94,9 @@ select {
 }
 
 .error-banner {
-  background: rgba(217, 83, 79, 0.16);
+  background: rgba(201, 59, 54, 0.1);
   border: 1px solid var(--danger);
-  color: #ffd4d2;
+  color: #8b2622;
   border-radius: 10px;
   padding: 10px 14px;
   margin-bottom: 14px;
@@ -127,7 +128,7 @@ select {
   border-radius: 10px;
   border: none;
   background: var(--accent);
-  color: #16130f;
+  color: #ffffff;
   font-weight: 700;
   font-size: 0.98rem;
   cursor: pointer;
@@ -203,7 +204,7 @@ input[type='range'] {
 
 .btn-primary-sm {
   background: var(--accent);
-  color: #16130f;
+  color: #ffffff;
   border: none;
   border-radius: 8px;
   padding: 6px 14px;
@@ -231,7 +232,7 @@ input[type='range'] {
 
 .segmented button.active {
   background: var(--accent);
-  color: #16130f;
+  color: #ffffff;
   font-weight: 700;
 }
 
@@ -265,7 +266,7 @@ input[type='range'] {
 
 .pattern-pill:hover {
   color: var(--text);
-  border-color: #554d42;
+  border-color: #b7ac9c;
 }
 
 .pattern-pill.active {
@@ -290,14 +291,14 @@ input[type='range'] {
   justify-content: center;
   height: 36px;
   border-radius: 6px;
-  background: #171512;
-  border: 1px solid #292520;
-  color: #5b554c;
+  background: #faf7f2;
+  border: 1px solid #e6dfd4;
+  color: #a69c8e;
   font-size: 0.85rem;
 }
 
 .step-cell.beat {
-  border-color: #3d372f;
+  border-color: #cfc5b6;
 }
 
 .step-cell.filled {
@@ -341,10 +342,10 @@ input[type='range'] {
   background: var(--panel-elevated);
   border: 1px solid var(--border);
   border-radius: 12px;
-  padding: 10px;
+  padding: 9px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   transition: border-color 0.12s ease;
 }
 
@@ -376,7 +377,7 @@ input[type='range'] {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #3d372f;
+  background: #d2c8ba;
 }
 
 .beat-dot.active {
@@ -396,7 +397,7 @@ input[type='range'] {
 
 .split-btn:hover {
   color: var(--text);
-  border-color: #5b5246;
+  border-color: #b7ac9c;
 }
 
 .bar-slots {
@@ -411,21 +412,21 @@ input[type='range'] {
 
 .chord-slot {
   position: relative;
-  min-height: 66px;
+  min-height: 59px;
   border-radius: 9px;
-  border: 1px solid #3c362e;
-  background: #181613;
+  border: 1px solid #d8cfc2;
+  background: #ffffff;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  padding: 8px 6px;
+  padding: 6px;
   transition: border-color 0.12s ease, background 0.12s ease;
 }
 
 .chord-slot:hover {
-  border-color: #695e50;
+  border-color: #b3a796;
 }
 
 .chord-slot.selected {
@@ -525,13 +526,13 @@ input[type='range'] {
 }
 
 .chip-btn:hover {
-  border-color: #695e50;
+  border-color: #b3a796;
 }
 
 .chip-btn.active {
   background: var(--accent);
   border-color: var(--accent);
-  color: #16130f;
+  color: #ffffff;
   font-weight: 700;
 }
 
@@ -543,7 +544,7 @@ input[type='range'] {
 }
 
 .custom-input {
-  background: #141311;
+  background: #faf7f2;
   border: 1px solid var(--border);
   border-radius: 8px;
   padding: 7px 11px;
@@ -554,4 +555,73 @@ input[type='range'] {
 .custom-input:focus {
   outline: none;
   border-color: var(--accent);
+}
+
+.preset-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.save-loop-row {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.saved-loops-strip {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.saved-strip-label {
+  font-size: 0.78rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--muted);
+}
+
+.saved-chip {
+  display: inline-flex;
+  align-items: center;
+  background: var(--panel-elevated);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.saved-chip-load {
+  border: none;
+  background: transparent;
+  padding: 4px 10px;
+  font-size: 0.84rem;
+  cursor: pointer;
+}
+
+.saved-chip-load:hover {
+  color: var(--accent-bright);
+}
+
+.saved-chip-del {
+  border: none;
+  border-left: 1px solid var(--border);
+  background: transparent;
+  padding: 4px 8px;
+  font-size: 0.88rem;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.saved-chip-del:hover {
+  color: var(--danger);
 }

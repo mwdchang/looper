@@ -8,7 +8,7 @@ export interface SlotSelection {
 
 const props = defineProps<{
   bars: BarSlot[]
-  barCount: 4 | 8
+  barCount: 4 | 8 | 16
   activeBar: number
   activeStep: number
   isPlaying: boolean
