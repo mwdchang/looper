@@ -1,0 +1,165 @@
+import type { BarSlot, ChordSymbol, StrumPattern, StrumStep } from '../types/looper'
+
+const d = (velocity = 0.8): StrumStep => ({ kind: 'down', velocity })
+const u = (velocity = 0.6): StrumStep => ({ kind: 'up', velocity })
+const x = (velocity = 0.72): StrumStep => ({ kind: 'chuck', velocity })
+const b = (velocity = 0.85): StrumStep => ({ kind: 'bass', velocity })
+const a = (arpIndex: number, velocity = 0.68): StrumStep => ({
+  kind: 'arp',
+  arpIndex,
+  velocity,
+})
+
+export const STRUM_PATTERNS: StrumPattern[] = [
+  {
+    id: 'campfire',
+    name: 'Campfire Strum',
+    description: 'Classic acoustic D - D U - U D U groove',
+    // 16th steps:  0     1     2     3     4     5     6     7     8     9     10    11    12    13    14    15
+    // Beat:        1     .     &     .     2     .     &     .     3     .     &     .     4     .     &     .
+    steps: [d(0.88), null, null, null, d(0.76), null, u(0.58), null, null, null, u(0.62), null, d(0.8), null, u(0.6), null],
+  },
+  {
+    id: 'pop-8ths',
+    name: 'Pop 8ths',
+    description: 'Steady driving 8th-note strums with backbeat accents',
+    steps: [d(0.82), null, u(0.52), null, d(0.92), null, u(0.55), null, d(0.8), null, u(0.52), null, d(0.92), null, u(0.58), null],
+  },
+  {
+    id: 'percussive',
+    name: 'Percussive Groove',
+    description: 'Acoustic strums with muted palm chucks on 2 & 4',
+    steps: [d(0.88), null, null, null, x(0.78), null, u(0.62), null, null, null, u(0.64), null, x(0.82), null, u(0.6), null],
+  },
+  {
+    id: 'arpeggio',
+    name: 'Fingerpicked',
+    description: 'Warm Travis-style bass and treble string arpeggio',
+    steps: [b(0.88), null, a(1, 0.66), null, a(2, 0.7), null, a(3, 0.72), null, b(0.82), null, a(2, 0.66), null, a(3, 0.72), null, a(1, 0.64), null],
+  },
+  {
+    id: 'let-ring',
+    name: 'Let Ring',
+    description: 'Open sustained down-strum on each chord change',
+    steps: [d(0.86), null, null, null, null, null, null, null, null, null, null, null, null, null, null, null],
+  },
+]
+
+export function getPatternById(id: string): StrumPattern {
+  return STRUM_PATTERNS.find((p) => p.id === id) ?? STRUM_PATTERNS[0]
+}
+
+/**
+ * Determine which chord should sound at a given 16th-note step (0..15) in a bar.
+ * For split bars (`[chordA, chordB]`), steps 0..7 play `chordA` and 8..15 play `chordB`.
+ */
+export function getActiveChordForStep(bar: BarSlot, stepIndex: number): ChordSymbol | null {
+  if (stepIndex >= 8 && bar[1]) {
+    return bar[1]
+  }
+  return bar[0]
+}
+
+/**
+ * Check if a step is the first step of a chord change (step 0, or step 8 on a split bar).
+ * Used to force a clean down-strum on split-bar chord changes in sparse patterns like "Let Ring".
+ */
+export function isChordChangeStep(bar: BarSlot, stepIndex: number): boolean {
+  if (stepIndex === 0) return bar[0] !== null
+  if (stepIndex === 8) return bar[1] !== null
+  return false
+}
+
+export interface ScheduledGuitarEvent {
+  type: 'note' | 'chuck'
+  note?: string
+  time: number
+  velocity: number
+  duration: number
+}
+
+/**
+ * Expand a single StrumStep into individual string-pick / strum / chuck events
+ * with directional stagger and subtle humanization.
+ */
+export function computeStrumEvents(
+  voicing: string[],
+  step: StrumStep,
+  baseTime: number,
+  bpm: number,
+  randomFn: () => number = Math.random,
+): ScheduledGuitarEvent[] {
+  if (voicing.length === 0) return []
+
+  const beatDuration = 60 / Math.max(40, bpm)
+  const jitter = () => (randomFn() - 0.5) * 0.007 // ±3.5 ms
+  const velJitter = () => (randomFn() - 0.5) * 0.08
+
+  if (step.kind === 'chuck') {
+    return [
+      {
+        type: 'chuck',
+        time: Math.max(0, baseTime + jitter()),
+        velocity: clamp01(step.velocity + velJitter()),
+        duration: 0.05,
+      },
+    ]
+  }
+
+  if (step.kind === 'bass') {
+    return [
+      {
+        type: 'note',
+        note: voicing[0],
+        time: Math.max(0, baseTime + jitter()),
+        velocity: clamp01(step.velocity + velJitter()),
+        duration: beatDuration * 1.8,
+      },
+    ]
+  }
+
+  if (step.kind === 'arp') {
+    const upperStrings = voicing.length > 1 ? voicing.slice(1) : voicing
+    const idx = Math.min(step.arpIndex ?? 0, upperStrings.length - 1)
+    return [
+      {
+        type: 'note',
+        note: upperStrings[idx],
+        time: Math.max(0, baseTime + jitter()),
+        velocity: clamp01(step.velocity + velJitter()),
+        duration: beatDuration * 1.4,
+      },
+    ]
+  }
+
+  if (step.kind === 'up') {
+    // Up-strums naturally brush the top 3-4 treble strings from high to low
+    const topStrings = voicing.slice(-Math.min(4, voicing.length)).reverse()
+    const totalSpread = Math.min(0.022, beatDuration * 0.045)
+    const perString = topStrings.length > 1 ? totalSpread / (topStrings.length - 1) : 0
+
+    return topStrings.map((note, idx) => ({
+      type: 'note',
+      note,
+      time: Math.max(0, baseTime + idx * perString + jitter()),
+      velocity: clamp01(step.velocity * (1 - idx * 0.05) + velJitter()),
+      duration: beatDuration * 1.3,
+    }))
+  }
+
+  // Down-strum: low-to-high across all sounded strings
+  const totalSpread = Math.min(0.032, beatDuration * 0.065)
+  const perString = voicing.length > 1 ? totalSpread / (voicing.length - 1) : 0
+
+  return voicing.map((note, idx) => ({
+    type: 'note',
+    note,
+    time: Math.max(0, baseTime + idx * perString + jitter()),
+    velocity: clamp01(step.velocity * (1 - idx * 0.03) + velJitter()),
+    duration: beatDuration * 2.2,
+  }))
+}
+
+function clamp01(value: number): number {
+  return Math.max(0.08, Math.min(1, value))
+}
