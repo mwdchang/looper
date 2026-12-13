@@ -46,4 +46,11 @@ describe('computeStrumEvents', () => {
       expect(events[i].time).toBeGreaterThan(events[i - 1].time)
     }
   })
+
+  it('plays an explicit note step even without a chord voicing', () => {
+    const events = computeStrumEvents([], { kind: 'note', note: 'G#4', velocity: 0.8 }, 1.0, 100, fixedRandom)
+    expect(events).toHaveLength(1)
+    expect(events[0].type).toBe('note')
+    expect(events[0].note).toBe('G#4')
+  })
 })

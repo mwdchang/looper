@@ -1,4 +1,4 @@
-import type { BarSlot, ChordSymbol, StrumPattern, StrumStep } from '../types/looper'
+import type { BarCustomStep, BarSlot, ChordSymbol, StrumPattern, StrumStep } from '../types/looper'
 
 const d = (velocity = 0.8): StrumStep => ({ kind: 'down', velocity })
 const u = (velocity = 0.6): StrumStep => ({ kind: 'up', velocity })
@@ -84,19 +84,31 @@ export interface ScheduledGuitarEvent {
  */
 export function computeStrumEvents(
   voicing: string[],
-  step: StrumStep,
+  step: BarCustomStep,
   baseTime: number,
   bpm: number,
   randomFn: () => number = Math.random,
   humanize = 0.35,
 ): ScheduledGuitarEvent[] {
-  if (voicing.length === 0) return []
-
   const h = Math.max(0, Math.min(1, humanize))
   const beatDuration = 60 / Math.max(40, bpm)
   const jitter = () => (randomFn() - 0.5) * 0.032 * h // up to ±16 ms at 100%
   const velJitter = () => (randomFn() - 0.5) * 0.34 * h // up to ±0.17 at 100%
   const spreadFactor = Math.max(0.35, 1 + (randomFn() - 0.5) * 0.8 * h) // up to ±40% strum speed variation
+
+  if (step.kind === 'note') {
+    return [
+      {
+        type: 'note',
+        note: step.note,
+        time: Math.max(0, baseTime + jitter()),
+        velocity: clamp01(step.velocity + velJitter()),
+        duration: beatDuration * 1.5,
+      },
+    ]
+  }
+
+  if (voicing.length === 0) return []
 
   if (step.kind === 'chuck') {
     return [

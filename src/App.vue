@@ -9,13 +9,14 @@ import {
   deleteUserLoop,
   loadSavedConfig,
   loadSavedLoops,
+  padBarOverrides,
   padBars,
   saveConfig,
   saveUserLoop,
   type LoopPreset,
   type SavedLoop,
 } from './theory/presets'
-import type { LoopConfig, PlayheadPosition } from './types/looper'
+import type { BarCustomPattern, LoopConfig, PlayheadPosition } from './types/looper'
 
 const config = reactive<LoopConfig>(loadSavedConfig())
 const savedLoops = ref<SavedLoop[]>(loadSavedLoops())
@@ -43,6 +44,10 @@ const selectedChord = computed(() => {
   return bar ? bar[selectedSlot.value.halfIndex] : null
 })
 
+const selectedBarOverride = computed(() => {
+  if (!selectedSlot.value) return null
+  return config.barOverrides?.[selectedSlot.value.barIndex] ?? null
+})
 const selectedBarSplit = computed(() => {
   if (!selectedSlot.value) return false
   const bar = config.bars[selectedSlot.value.barIndex]
@@ -71,6 +76,7 @@ function applyPreset(preset: LoopPreset) {
   config.barCount = preset.barCount
   config.patternId = preset.patternId
   config.bars = padBars(preset.bars, 16)
+  config.barOverrides = padBarOverrides(undefined, 16)
   selectedSlot.value = null
 }
 
@@ -87,6 +93,7 @@ function handleLoadSavedLoop(loop: SavedLoop) {
   config.reverbWet = loop.reverbWet
   config.humanize = loop.humanize
   config.bars = padBars(loop.bars, 16)
+  config.barOverrides = padBarOverrides(loop.barOverrides, 16)
   selectedSlot.value = null
 }
 
@@ -120,6 +127,13 @@ function updateSlotChord(chord: string | null) {
   }
 }
 
+function updateBarOverride(override: BarCustomPattern | null) {
+  if (!selectedSlot.value) return
+  const next = padBarOverrides(config.barOverrides, 16)
+  next[selectedSlot.value.barIndex] = override
+  config.barOverrides = next
+}
+
 async function previewChord(chord: string) {
   try {
     await engine.previewChord(chord)
@@ -151,9 +165,7 @@ onBeforeUnmount(() => {
     <header class="app-header">
       <div>
         <h1>Looper</h1>
-        <p class="subtitle">Steel-String Acoustic Backing Loops</p>
       </div>
-      <span class="shortcut-hint">Spacebar: Play / Stop</span>
     </header>
 
     <div v-if="audioError" class="error-banner" role="alert">
@@ -193,6 +205,7 @@ onBeforeUnmount(() => {
 
       <ChordTimeline
         :bars="config.bars"
+        :bar-overrides="config.barOverrides"
         :bar-count="config.barCount"
         :active-bar="playhead.bar"
         :active-step="playhead.step"
@@ -208,8 +221,14 @@ onBeforeUnmount(() => {
         :half-index="selectedSlot.halfIndex"
         :is-split="selectedBarSplit"
         :current-chord="selectedChord"
+        :bar-override="selectedBarOverride"
+        :global-pattern-id="config.patternId"
+        :active-step="playhead.step"
+        :is-playing="playhead.isPlaying"
+        :is-bar-playing="playhead.bar === selectedSlot.barIndex"
         @update-chord="updateSlotChord"
         @preview-chord="previewChord"
+        @update-bar-override="updateBarOverride"
         @close="selectedSlot = null"
       />
     </main>

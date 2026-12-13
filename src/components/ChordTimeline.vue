@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { BarSlot } from '../types/looper'
+import type { BarCustomPattern, BarSlot } from '../types/looper'
 
 export interface SlotSelection {
   barIndex: number
@@ -8,6 +8,7 @@ export interface SlotSelection {
 
 const props = defineProps<{
   bars: BarSlot[]
+  barOverrides?: (BarCustomPattern | null)[]
   barCount: 4 | 8 | 16
   activeBar: number
   activeStep: number
@@ -52,7 +53,10 @@ function isSlotSelected(barIndex: number, halfIndex: 0 | 1): boolean {
         v-for="(bar, barIndex) in bars.slice(0, barCount)"
         :key="barIndex"
         class="bar-card"
-        :class="{ 'bar-playing': isPlaying && activeBar === barIndex }"
+        :class="{
+          'bar-playing': isPlaying && activeBar === barIndex,
+          'bar-custom': Boolean(barOverrides?.[barIndex]),
+        }"
       >
         <div class="bar-header">
           <span class="bar-num">Bar {{ barIndex + 1 }}</span>

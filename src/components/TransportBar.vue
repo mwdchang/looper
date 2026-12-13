@@ -88,7 +88,7 @@ function onPresetChange(event: Event) {
         @click="emit('togglePlay')"
       >
         <span class="play-icon" aria-hidden="true">{{ isPlaying ? '■' : '▶' }}</span>
-        <span>{{ isLoadingAudio ? 'Loading Guitar...' : isPlaying ? 'Stop' : 'Play Loop' }}</span>
+        <span>{{ isLoadingAudio ? 'Loading Guitar...' : isPlaying ? 'Stop' : 'Play' }}</span>
       </button>
 
       <div class="control-group bpm-group">

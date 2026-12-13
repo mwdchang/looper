@@ -1,4 +1,4 @@
-import type { BarSlot, LoopConfig } from '../types/looper'
+import type { BarCustomPattern, BarSlot, LoopConfig } from '../types/looper'
 
 export interface LoopPreset {
   id: string
@@ -101,7 +101,20 @@ export function getDefaultConfig(): LoopConfig {
     tone: 30,
     reverbWet: 0.2,
     humanize: 35,
+    barOverrides: padBarOverrides(undefined, 16),
   }
+}
+
+export function padBarOverrides(
+  overrides: (BarCustomPattern | null)[] | undefined,
+  targetLength = 16,
+): (BarCustomPattern | null)[] {
+  const result: (BarCustomPattern | null)[] = []
+  for (let i = 0; i < targetLength; i++) {
+    const item = overrides?.[i]
+    result.push(Array.isArray(item) ? item.slice(0, 16) : null)
+  }
+  return result
 }
 
 export function padBars(bars: BarSlot[], targetLength = 16): BarSlot[] {
@@ -134,6 +147,7 @@ export function loadSavedConfig(): LoopConfig {
           typeof parsed.reverbWet === 'number' ? Math.max(0, Math.min(0.45, parsed.reverbWet)) : 0.2,
         humanize:
           typeof parsed.humanize === 'number' ? Math.max(0, Math.min(100, parsed.humanize)) : 35,
+        barOverrides: padBarOverrides(parsed.barOverrides, 16),
       }
     }
   } catch {
@@ -168,6 +182,7 @@ export function loadSavedLoops(): SavedLoop[] {
         tone: typeof item.tone === 'number' ? Math.max(0, Math.min(100, item.tone)) : 30,
         reverbWet: typeof item.reverbWet === 'number' ? Math.max(0, Math.min(0.45, item.reverbWet)) : 0.2,
         humanize: typeof item.humanize === 'number' ? Math.max(0, Math.min(100, item.humanize)) : 35,
+        barOverrides: padBarOverrides(item.barOverrides, 16),
       }))
   } catch {
     return []
@@ -200,6 +215,7 @@ export function saveUserLoop(name: string, config: LoopConfig): SavedLoop[] {
     tone: config.tone,
     reverbWet: config.reverbWet,
     humanize: config.humanize,
+    barOverrides: padBarOverrides(config.barOverrides, 16),
   }
 
   const sameNameIdx = existing.findIndex((l) => l.name.toLowerCase() === trimmed.toLowerCase())

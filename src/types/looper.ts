@@ -18,6 +18,19 @@ export interface StrumStep {
   arpIndex?: number
 }
 
+export interface CustomNoteStep {
+  kind: 'note'
+  /** Explicit Tone.js note name such as 'E3', 'G#4', 'C4' */
+  note: string
+  /** Velocity from 0 to 1 */
+  velocity: number
+}
+
+export type BarCustomStep = StrumStep | CustomNoteStep
+
+/** Optional 16-step per-bar override replacing the global strum pattern for that bar. */
+export type BarCustomPattern = (BarCustomStep | null)[]
+
 export interface StrumPattern {
   id: string
   name: string
@@ -38,6 +51,8 @@ export interface LoopConfig {
   reverbWet: number
   /** 0 = quantized/robotic, 100 = loose human timing & tone variation */
   humanize: number
+  /** Optional per-bar strumming or explicit note overrides, indexed by bar */
+  barOverrides?: (BarCustomPattern | null)[]
 }
 
 export interface PlayheadPosition {

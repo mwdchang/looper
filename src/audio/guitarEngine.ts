@@ -6,7 +6,7 @@ import {
   getPatternById,
   isChordChangeStep,
 } from '../theory/patterns'
-import type { LoopConfig, PlayheadPosition } from '../types/looper'
+import type { BarCustomStep, LoopConfig, PlayheadPosition } from '../types/looper'
 import { getGuitarSamplesBaseUrl, GUITAR_SAMPLE_URLS } from './guitarSamples'
 
 export class AcousticGuitarEngine {
@@ -94,6 +94,7 @@ export class AcousticGuitarEngine {
     this.config = {
       ...next,
       bars: next.bars.map((slot) => [slot[0], slot[1]]),
+      barOverrides: next.barOverrides?.map((bar) => (bar ? [...bar] : null)),
     }
 
     const transport = Tone.getTransport()
@@ -193,25 +194,35 @@ export class AcousticGuitarEngine {
     const barSlot = this.config.bars[barIndex]
     if (!barSlot) return
 
+    const customBar = this.config.barOverrides?.[barIndex] ?? null
     const chordSymbol = getActiveChordForStep(barSlot, stepIndex)
-    if (!chordSymbol) {
-      if (stepIndex === 0 || stepIndex === 8) {
-        this.sampler?.releaseAll(time)
+    let step: BarCustomStep | null
+
+    if (customBar) {
+      step = customBar[stepIndex] ?? null
+    } else {
+      if (!chordSymbol) {
+        if (stepIndex === 0 || stepIndex === 8) {
+          this.sampler?.releaseAll(time)
+        }
+        return
       }
-      return
+      const pattern = getPatternById(this.config.patternId)
+      step = pattern.steps[stepIndex] ?? null
+      // Ensure a split-bar chord change in sparse patterns (like Let Ring) still strums on beat 3
+      if (!step && isChordChangeStep(barSlot, stepIndex)) {
+        step = { kind: 'down', velocity: 0.82 }
+      }
     }
 
-    const pattern = getPatternById(this.config.patternId)
-    let step = pattern.steps[stepIndex]
+    if (!step || !this.sampler) return
 
-    // Ensure a split-bar chord change in sparse patterns (like Let Ring) still strums on beat 3
-    if (!step && isChordChangeStep(barSlot, stepIndex)) {
-      step = { kind: 'down', velocity: 0.82 }
+    let voicing: string[] = []
+    if (step.kind !== 'note') {
+      const resolved = getGuitarVoicing(chordSymbol)
+      if (!resolved) return
+      voicing = resolved
     }
-    if (!step) return
-
-    const voicing = getGuitarVoicing(chordSymbol)
-    if (!voicing || !this.sampler) return
 
     if (isChordChangeStep(barSlot, stepIndex) || step.kind === 'chuck') {
       this.sampler.releaseAll(time)
