@@ -135,6 +135,57 @@ export function midiToNoteName(midi: number): string {
   return `${pitch}${octave}`
 }
 
+/** Convert a note name such as 'C#4' or 'Bb3' to a MIDI number. */
+export function noteNameToMidi(note: string): number | null {
+  const match = note.trim().match(/^([A-Ga-g])([#b]?)(-?\d+)$/)
+  if (!match) return null
+
+  const [, letter, accidental, octave] = match
+  const pitch = normalizeRoot(`${letter.toUpperCase()}${accidental}`)
+  const pitchIndex = CHROMATIC_SHARP.indexOf(pitch as (typeof CHROMATIC_SHARP)[number])
+  if (pitchIndex === -1) return null
+
+  return pitchIndex + (Number(octave) + 1) * 12
+}
+
+/**
+ * Pick a chord tone from a low-to-high voicing by degree above the bass:
+ * 0 = root, 1 = third (or suspended tone), 2 = fifth, 3 = seventh.
+ *
+ * Tones are resolved in the octave above the bass so arpeggios rise cleanly
+ * (e.g. C#m -> C#4, E4, G#4, then C#5 for the root an octave up).
+ * `octave` raises the chosen tone further.
+ */
+export function getChordTone(voicing: string[], degree: number, octave = 0): string | null {
+  if (voicing.length === 0) return null
+
+  const midis = voicing.map((note) => noteNameToMidi(note))
+  if (midis.some((midi) => midi === null)) return null
+  const notes = midis as number[]
+
+  const bassMidi = notes[0]
+  const rootPc = ((bassMidi % 12) + 12) % 12
+
+  // Distinct chord tones, ordered by semitones above the root.
+  const intervals = Array.from(
+    new Set(notes.map((midi) => ((midi - rootPc) % 12 + 12) % 12)),
+  ).sort((a, b) => a - b)
+  const interval = intervals[Math.max(0, Math.min(degree, intervals.length - 1))]
+
+  // Lowest root above the bass defines the arpeggio's working octave.
+  const rootAbove =
+    notes
+      .filter((midi) => ((midi % 12) + 12) % 12 === rootPc && midi > bassMidi)
+      .sort((a, b) => a - b)[0] ?? bassMidi + 12
+
+  const targetPc = (((rootPc + interval) % 12) + 12) % 12
+  const voiced = notes
+    .filter((midi) => ((midi % 12) + 12) % 12 === targetPc && midi >= rootAbove)
+    .sort((a, b) => a - b)[0]
+
+  return midiToNoteName((voiced ?? rootAbove + interval) + octave * 12)
+}
+
 /**
  * Parse a chord symbol such as 'Am7', 'F#maj7', 'Bb', or 'Gsus4'.
  * Returns null if the symbol is empty or invalid.

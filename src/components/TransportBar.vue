@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { LOOP_PRESETS, type LoopPreset, type SavedLoop } from '../theory/presets'
+import { TIME_SIGNATURES } from '../theory/timeSignatures'
+import type { TimeSignature } from '../types/looper'
 
 const props = defineProps<{
   isPlaying: boolean
   isLoadingAudio: boolean
   bpm: number
+  timeSignature: TimeSignature
   barCount: 4 | 8 | 16
   volumeDb: number
   tone: number
@@ -17,6 +20,7 @@ const props = defineProps<{
 const emit = defineEmits<{
   togglePlay: []
   'update:bpm': [value: number]
+  'update:timeSignature': [value: TimeSignature]
   'update:barCount': [value: 4 | 8 | 16]
   'update:volumeDb': [value: number]
   'update:tone': [value: number]
@@ -115,6 +119,21 @@ function onPresetChange(event: Event) {
 
     <div class="transport-secondary">
       <div class="control-group">
+        <span class="control-label">Time Sig</span>
+        <div class="segmented" role="group" aria-label="Time Signature">
+          <button
+            v-for="ts in TIME_SIGNATURES"
+            :key="ts.id"
+            type="button"
+            :class="{ active: timeSignature === ts.id }"
+            @click="emit('update:timeSignature', ts.id)"
+          >
+            {{ ts.label }}
+          </button>
+        </div>
+      </div>
+
+      <div class="control-group">
         <span class="control-label">Loop Length</span>
         <div class="segmented">
           <button
@@ -212,7 +231,7 @@ function onPresetChange(event: Event) {
             <option value="" selected disabled>Load a loop...</option>
             <optgroup v-if="savedLoops.length > 0" label="My Saved Loops">
               <option v-for="loop in savedLoops" :key="loop.id" :value="`saved:${loop.id}`">
-                {{ loop.name }} ({{ loop.bpm }} BPM)
+                {{ loop.name }} ({{ loop.bpm }} BPM · {{ loop.timeSignature }})
               </option>
             </optgroup>
             <optgroup label="Starter Presets">

@@ -4,8 +4,10 @@ import {
   computeStrumEvents,
   getActiveChordForStep,
   getPatternById,
+  getPatternStepsForTimeSignature,
   isChordChangeStep,
 } from '../theory/patterns'
+import { getTimeSignatureSpec } from '../theory/timeSignatures'
 import type { BarCustomStep, LoopConfig, PlayheadPosition } from '../types/looper'
 import { getGuitarSamplesBaseUrl, GUITAR_SAMPLE_URLS } from './guitarSamples'
 
@@ -91,14 +93,24 @@ export class AcousticGuitarEngine {
   }
 
   updateConfig(next: LoopConfig): void {
+    const prevTimeSignature = this.config.timeSignature
     this.config = {
       ...next,
       bars: next.bars.map((slot) => [slot[0], slot[1]]),
       barOverrides: next.barOverrides?.map((bar) => (bar ? [...bar] : null)),
     }
 
+    const spec = getTimeSignatureSpec(this.config.timeSignature)
     const transport = Tone.getTransport()
-    transport.bpm.value = this.config.bpm
+    transport.bpm.value = this.config.bpm * spec.bpmMultiplier
+
+    if (prevTimeSignature !== this.config.timeSignature && this.repeatEventId !== null) {
+      transport.clear(this.repeatEventId)
+      this.totalStep = 0
+      this.repeatEventId = transport.scheduleRepeat((time) => {
+        this.handleStep(time)
+      }, spec.stepDivision)
+    }
 
     if (this.volumeNode) {
       this.volumeNode.volume.rampTo(this.config.volumeDb, 0.04)
@@ -135,10 +147,11 @@ export class AcousticGuitarEngine {
     await Tone.start()
     await this.init()
 
+    const spec = getTimeSignatureSpec(this.config.timeSignature)
     const transport = Tone.getTransport()
     transport.stop()
     transport.position = 0
-    transport.bpm.value = this.config.bpm
+    transport.bpm.value = this.config.bpm * spec.bpmMultiplier
     this.totalStep = 0
 
     if (this.repeatEventId !== null) {
@@ -147,7 +160,7 @@ export class AcousticGuitarEngine {
 
     this.repeatEventId = transport.scheduleRepeat((time) => {
       this.handleStep(time)
-    }, '16n')
+    }, spec.stepDivision)
 
     transport.start('+0.04')
   }
@@ -182,9 +195,10 @@ export class AcousticGuitarEngine {
   }
 
   private handleStep(time: number): void {
+    const spec = getTimeSignatureSpec(this.config.timeSignature)
     const barCount = this.config.barCount
-    const barIndex = Math.floor(this.totalStep / 16) % barCount
-    const stepIndex = this.totalStep % 16
+    const barIndex = Math.floor(this.totalStep / spec.stepsPerBar) % barCount
+    const stepIndex = this.totalStep % spec.stepsPerBar
     this.totalStep += 1
 
     Tone.getDraw().schedule(() => {
@@ -195,22 +209,23 @@ export class AcousticGuitarEngine {
     if (!barSlot) return
 
     const customBar = this.config.barOverrides?.[barIndex] ?? null
-    const chordSymbol = getActiveChordForStep(barSlot, stepIndex)
+    const chordSymbol = getActiveChordForStep(barSlot, stepIndex, spec.splitStep)
     let step: BarCustomStep | null
 
     if (customBar) {
       step = customBar[stepIndex] ?? null
     } else {
       if (!chordSymbol) {
-        if (stepIndex === 0 || stepIndex === 8) {
+        if (stepIndex === 0 || stepIndex === spec.splitStep) {
           this.sampler?.releaseAll(time)
         }
         return
       }
       const pattern = getPatternById(this.config.patternId)
-      step = pattern.steps[stepIndex] ?? null
-      // Ensure a split-bar chord change in sparse patterns (like Let Ring) still strums on beat 3
-      if (!step && isChordChangeStep(barSlot, stepIndex)) {
+      const patternSteps = getPatternStepsForTimeSignature(pattern, spec.id)
+      step = patternSteps[stepIndex] ?? null
+      // Ensure a split-bar chord change in sparse patterns (like Let Ring) still strums on the second half
+      if (!step && isChordChangeStep(barSlot, stepIndex, spec.splitStep)) {
         step = { kind: 'down', velocity: 0.82 }
       }
     }
@@ -224,7 +239,7 @@ export class AcousticGuitarEngine {
       voicing = resolved
     }
 
-    if (isChordChangeStep(barSlot, stepIndex) || step.kind === 'chuck') {
+    if (isChordChangeStep(barSlot, stepIndex, spec.splitStep) || step.kind === 'chuck') {
       this.sampler.releaseAll(time)
     }
 

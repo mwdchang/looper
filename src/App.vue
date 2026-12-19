@@ -16,7 +16,8 @@ import {
   type LoopPreset,
   type SavedLoop,
 } from './theory/presets'
-import type { BarCustomPattern, LoopConfig, PlayheadPosition } from './types/looper'
+import { getTimeSignatureSpec } from './theory/timeSignatures'
+import type { BarCustomPattern, LoopConfig, PlayheadPosition, TimeSignature } from './types/looper'
 
 const config = reactive<LoopConfig>(loadSavedConfig())
 const savedLoops = ref<SavedLoop[]>(loadSavedLoops())
@@ -72,12 +73,27 @@ async function togglePlay() {
 }
 
 function applyPreset(preset: LoopPreset) {
+  const timeSignature = preset.timeSignature ?? '4/4'
   config.bpm = preset.bpm
+  config.timeSignature = timeSignature
   config.barCount = preset.barCount
   config.patternId = preset.patternId
   config.bars = padBars(preset.bars, 16)
-  config.barOverrides = padBarOverrides(undefined, 16)
+  config.barOverrides = padBarOverrides(
+    preset.barOverrides,
+    16,
+    getTimeSignatureSpec(timeSignature).stepsPerBar,
+  )
   selectedSlot.value = null
+}
+
+function setTimeSignature(timeSignature: TimeSignature) {
+  config.timeSignature = timeSignature
+  config.barOverrides = padBarOverrides(
+    config.barOverrides,
+    16,
+    getTimeSignatureSpec(timeSignature).stepsPerBar,
+  )
 }
 
 function handleSaveLoop(name: string) {
@@ -85,7 +101,9 @@ function handleSaveLoop(name: string) {
 }
 
 function handleLoadSavedLoop(loop: SavedLoop) {
+  const timeSignature = loop.timeSignature ?? '4/4'
   config.bpm = loop.bpm
+  config.timeSignature = timeSignature
   config.barCount = loop.barCount
   config.patternId = loop.patternId
   config.volumeDb = loop.volumeDb
@@ -93,7 +111,11 @@ function handleLoadSavedLoop(loop: SavedLoop) {
   config.reverbWet = loop.reverbWet
   config.humanize = loop.humanize
   config.bars = padBars(loop.bars, 16)
-  config.barOverrides = padBarOverrides(loop.barOverrides, 16)
+  config.barOverrides = padBarOverrides(
+    loop.barOverrides,
+    16,
+    getTimeSignatureSpec(timeSignature).stepsPerBar,
+  )
   selectedSlot.value = null
 }
 
@@ -177,6 +199,7 @@ onBeforeUnmount(() => {
         :is-playing="playhead.isPlaying"
         :is-loading-audio="isLoadingAudio"
         :bpm="config.bpm"
+        :time-signature="config.timeSignature"
         :bar-count="config.barCount"
         :volume-db="config.volumeDb"
         :tone="config.tone"
@@ -185,6 +208,7 @@ onBeforeUnmount(() => {
         :saved-loops="savedLoops"
         @toggle-play="togglePlay"
         @update:bpm="config.bpm = $event"
+        @update:time-signature="setTimeSignature"
         @update:bar-count="config.barCount = $event"
         @update:volume-db="config.volumeDb = $event"
         @update:tone="config.tone = $event"
@@ -198,6 +222,7 @@ onBeforeUnmount(() => {
 
       <StrumPatternSelector
         :pattern-id="config.patternId"
+        :time-signature="config.timeSignature"
         :active-step="playhead.step"
         :is-playing="playhead.isPlaying"
         @update:pattern-id="config.patternId = $event"
@@ -207,6 +232,7 @@ onBeforeUnmount(() => {
         :bars="config.bars"
         :bar-overrides="config.barOverrides"
         :bar-count="config.barCount"
+        :time-signature="config.timeSignature"
         :active-bar="playhead.bar"
         :active-step="playhead.step"
         :is-playing="playhead.isPlaying"
@@ -223,6 +249,7 @@ onBeforeUnmount(() => {
         :current-chord="selectedChord"
         :bar-override="selectedBarOverride"
         :global-pattern-id="config.patternId"
+        :time-signature="config.timeSignature"
         :active-step="playhead.step"
         :is-playing="playhead.isPlaying"
         :is-bar-playing="playhead.bar === selectedSlot.barIndex"

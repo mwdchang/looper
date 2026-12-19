@@ -1,10 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { getPatternById, STRUM_PATTERNS } from '../theory/patterns'
-import type { StrumStep } from '../types/looper'
+import { getPatternById, getPatternStepsForTimeSignature, STRUM_PATTERNS } from '../theory/patterns'
+import { getTimeSignatureSpec } from '../theory/timeSignatures'
+import type { StrumStep, TimeSignature } from '../types/looper'
 
 const props = defineProps<{
   patternId: string
+  timeSignature: TimeSignature
   activeStep: number
   isPlaying: boolean
 }>()
@@ -14,6 +16,10 @@ const emit = defineEmits<{
 }>()
 
 const activePattern = computed(() => getPatternById(props.patternId))
+const tsSpec = computed(() => getTimeSignatureSpec(props.timeSignature))
+const activeSteps = computed(() =>
+  getPatternStepsForTimeSignature(activePattern.value, props.timeSignature),
+)
 
 function stepBadge(step: StrumStep | null): string {
   if (!step) return '·'
@@ -27,6 +33,12 @@ function stepBadge(step: StrumStep | null): string {
     case 'bass':
       return 'B'
     case 'arp':
+      if (step.arpDegree !== undefined) {
+        const degrees = [1, 3, 5, 7]
+        const interval =
+          (degrees[step.arpDegree] ?? step.arpDegree + 1) + (step.arpOctave ?? 0) * 7
+        return `${interval}`
+      }
       return `${(step.arpIndex ?? 0) + 1}`
   }
 }
@@ -54,20 +66,26 @@ function stepBadge(step: StrumStep | null): string {
       </button>
     </div>
 
-    <div class="step-strip" aria-label="16th note strum pattern preview">
+    <div
+      class="step-strip"
+      :style="{ gridTemplateColumns: `repeat(${activeSteps.length}, 1fr)` }"
+      :aria-label="`${timeSignature} strum pattern preview`"
+    >
       <div
-        v-for="(step, idx) in activePattern.steps"
+        v-for="(step, idx) in activeSteps"
         :key="idx"
         class="step-cell"
         :class="{
-          beat: idx % 4 === 0,
+          beat: idx % tsSpec.stepsPerBeat === 0,
           filled: step !== null,
           chuck: step?.kind === 'chuck',
           current: isPlaying && activeStep === idx,
         }"
       >
         <span class="step-symbol">{{ stepBadge(step) }}</span>
-        <span class="step-beat-num" v-if="idx % 4 === 0">{{ idx / 4 + 1 }}</span>
+        <span class="step-beat-num" v-if="idx % tsSpec.stepsPerBeat === 0">
+          {{ idx / tsSpec.stepsPerBeat + 1 }}
+        </span>
       </div>
     </div>
   </section>

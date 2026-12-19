@@ -7,8 +7,9 @@ import {
   midiToNoteName,
   parseChordSymbol,
 } from '../theory/chords'
-import { getPatternById } from '../theory/patterns'
-import type { BarCustomPattern, BarCustomStep } from '../types/looper'
+import { getPatternById, getPatternStepsForTimeSignature } from '../theory/patterns'
+import { getTimeSignatureSpec } from '../theory/timeSignatures'
+import type { BarCustomPattern, BarCustomStep, TimeSignature } from '../types/looper'
 
 type BrushKind = 'down' | 'up' | 'chuck' | 'bass' | 'note' | 'rest'
 
@@ -21,6 +22,7 @@ const props = defineProps<{
   currentChord: string | null
   barOverride: BarCustomPattern | null
   globalPatternId: string
+  timeSignature: TimeSignature
   activeStep: number
   isPlaying: boolean
   isBarPlaying: boolean
@@ -89,8 +91,14 @@ function submitCustom() {
   }
 }
 
+const tsSpec = computed(() => getTimeSignatureSpec(props.timeSignature))
+
 function enableCustomBar() {
-  const base = getPatternById(props.globalPatternId).steps.map((s) => (s ? { ...s } : null))
+  const steps = getPatternStepsForTimeSignature(
+    getPatternById(props.globalPatternId),
+    props.timeSignature,
+  )
+  const base = steps.map((s) => (s ? { ...s } : null))
   emit('updateBarOverride', base)
 }
 
@@ -144,6 +152,12 @@ function stepLabel(step: BarCustomStep | null): string {
     case 'bass':
       return 'B'
     case 'arp':
+      if (step.arpDegree !== undefined) {
+        const degrees = [1, 3, 5, 7]
+        const interval =
+          (degrees[step.arpDegree] ?? step.arpDegree + 1) + (step.arpOctave ?? 0) * 7
+        return `${interval}`
+      }
       return `${(step.arpIndex ?? 0) + 1}`
     case 'note':
       return step.note
@@ -318,14 +332,18 @@ function stepLabel(step: BarCustomStep | null): string {
           </select>
         </div>
 
-        <div class="step-strip override-strip" aria-label="Custom 16-step bar editor">
+        <div
+          class="step-strip override-strip"
+          :style="{ gridTemplateColumns: `repeat(${barOverride.length}, 1fr)` }"
+          :aria-label="`Custom ${barOverride.length}-step bar editor`"
+        >
           <button
             v-for="(step, idx) in barOverride"
             :key="idx"
             type="button"
             class="step-cell step-btn"
             :class="{
-              beat: idx % 4 === 0,
+              beat: idx % tsSpec.stepsPerBeat === 0,
               filled: step !== null,
               chuck: step?.kind === 'chuck',
               note: step?.kind === 'note',
@@ -334,7 +352,9 @@ function stepLabel(step: BarCustomStep | null): string {
             @click="toggleStep(idx)"
           >
             <span class="step-symbol">{{ stepLabel(step) }}</span>
-            <span v-if="idx % 4 === 0" class="step-beat-num">{{ idx / 4 + 1 }}</span>
+            <span v-if="idx % tsSpec.stepsPerBeat === 0" class="step-beat-num">
+              {{ idx / tsSpec.stepsPerBeat + 1 }}
+            </span>
           </button>
         </div>
       </div>

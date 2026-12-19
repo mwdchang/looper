@@ -1,9 +1,11 @@
 export type ChordSymbol = string
 
+export type TimeSignature = '4/4' | '3/4' | '6/8' | '12/8'
+
 /**
- * A single bar in 4/4 time.
+ * A single bar.
  * - `[chord, null]` plays one chord for the full bar.
- * - `[chordA, chordB]` splits the bar into two half-bar chords (beats 1-2 and 3-4).
+ * - `[chordA, chordB]` splits the bar into two half-bar chords.
  * - `[null, null]` is a rest bar.
  */
 export type BarSlot = [ChordSymbol | null, ChordSymbol | null]
@@ -14,8 +16,15 @@ export interface StrumStep {
   kind: StrumKind
   /** Velocity from 0 to 1 */
   velocity: number
-  /** For 'arp', index from the top/treble or bottom of the voicing (0 = lowest non-bass, etc.) */
+  /** For 'arp', index into the non-bass voicing strings (0 = lowest upper string). */
   arpIndex?: number
+  /**
+   * For 'arp', select a chord tone by degree instead of string index:
+   * 0 = root, 1 = third (or suspended tone), 2 = fifth, 3 = seventh.
+   */
+  arpDegree?: number
+  /** For chord-degree 'arp', raise the selected tone by this many octaves. */
+  arpOctave?: number
 }
 
 export interface CustomNoteStep {
@@ -41,6 +50,7 @@ export interface StrumPattern {
 
 export interface LoopConfig {
   bpm: number
+  timeSignature: TimeSignature
   barCount: 4 | 8 | 16
   bars: BarSlot[]
   patternId: string

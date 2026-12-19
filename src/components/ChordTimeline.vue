@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import type { BarCustomPattern, BarSlot } from '../types/looper'
+import { computed } from 'vue'
+import { getTimeSignatureSpec } from '../theory/timeSignatures'
+import type { BarCustomPattern, BarSlot, TimeSignature } from '../types/looper'
 
 export interface SlotSelection {
   barIndex: number
@@ -10,6 +12,7 @@ const props = defineProps<{
   bars: BarSlot[]
   barOverrides?: (BarCustomPattern | null)[]
   barCount: 4 | 8 | 16
+  timeSignature: TimeSignature
   activeBar: number
   activeStep: number
   isPlaying: boolean
@@ -21,6 +24,8 @@ const emit = defineEmits<{
   toggleSplit: [barIndex: number]
 }>()
 
+const tsSpec = computed(() => getTimeSignatureSpec(props.timeSignature))
+
 function isBarSplit(bar: BarSlot): boolean {
   return bar[1] !== null
 }
@@ -28,7 +33,9 @@ function isBarSplit(bar: BarSlot): boolean {
 function isHalfPlaying(barIndex: number, halfIndex: 0 | 1, split: boolean): boolean {
   if (!props.isPlaying || props.activeBar !== barIndex) return false
   if (!split) return halfIndex === 0
-  return halfIndex === 0 ? props.activeStep < 8 : props.activeStep >= 8
+  return halfIndex === 0
+    ? props.activeStep < tsSpec.value.splitStep
+    : props.activeStep >= tsSpec.value.splitStep
 }
 
 function isSlotSelected(barIndex: number, halfIndex: 0 | 1): boolean {
@@ -63,14 +70,14 @@ function isSlotSelected(barIndex: number, halfIndex: 0 | 1): boolean {
 
           <div class="beat-dots" aria-hidden="true">
             <span
-              v-for="beat in 4"
+              v-for="beat in tsSpec.beatsPerBar"
               :key="beat"
               class="beat-dot"
               :class="{
                 active:
                   isPlaying &&
                   activeBar === barIndex &&
-                  Math.floor(activeStep / 4) === beat - 1,
+                  Math.floor(activeStep / tsSpec.stepsPerBeat) === beat - 1,
               }"
             />
           </div>
@@ -97,7 +104,7 @@ function isSlotSelected(barIndex: number, halfIndex: 0 | 1): boolean {
             @click="emit('selectSlot', { barIndex, halfIndex: 0 })"
           >
             <span class="chord-name">{{ bar[0] ?? 'Rest' }}</span>
-            <span v-if="isBarSplit(bar)" class="chord-beats">1–2</span>
+            <span v-if="isBarSplit(bar)" class="chord-beats">1st</span>
           </button>
 
           <button
@@ -112,7 +119,7 @@ function isSlotSelected(barIndex: number, halfIndex: 0 | 1): boolean {
             @click="emit('selectSlot', { barIndex, halfIndex: 1 })"
           >
             <span class="chord-name">{{ bar[1] ?? 'Rest' }}</span>
-            <span class="chord-beats">3–4</span>
+            <span class="chord-beats">2nd</span>
           </button>
         </div>
       </div>

@@ -1,12 +1,30 @@
-import type { BarCustomPattern, BarSlot, LoopConfig } from '../types/looper'
+import type { BarCustomPattern, BarSlot, LoopConfig, TimeSignature } from '../types/looper'
+import { getTimeSignatureSpec, isValidTimeSignature, resizeBarOverride } from './timeSignatures'
 
 export interface LoopPreset {
   id: string
   name: string
   bpm: number
+  timeSignature?: TimeSignature
   barCount: 4 | 8 | 16
   patternId: string
   bars: BarSlot[]
+  barOverrides?: (BarCustomPattern | null)[]
+}
+
+const COMPOUND_12_8_VELOCITIES = [
+  0.86, 0.62, 0.66,
+  0.72, 0.66, 0.74,
+  0.68, 0.64, 0.6,
+  0.64, 0.68, 0.62,
+] as const
+
+function buildCompoundArpBar(notes: string[]): BarCustomPattern {
+  return notes.map((note, idx) => ({
+    kind: 'note',
+    note,
+    velocity: COMPOUND_12_8_VELOCITIES[idx] ?? 0.65,
+  }))
 }
 
 export const LOOP_PRESETS: LoopPreset[] = [
@@ -34,6 +52,39 @@ export const LOOP_PRESETS: LoopPreset[] = [
       ['G', null],
       ['Am', null],
       ['F', null],
+    ],
+  },
+  {
+    id: 'ramparts-csharp-minor',
+    name: 'Ramparts Roll (C#m – B – A)',
+    bpm: 165,
+    barCount: 4,
+    patternId: 'ramparts-roll',
+    bars: [
+      ['C#m', null],
+      ['B', null],
+      ['A', null],
+      ['A', null],
+    ],
+  },
+  {
+    id: 'maggot-brain',
+    name: 'Maggot Brain (Em – D – Bm – C · 12/8)',
+    bpm: 56,
+    timeSignature: '12/8',
+    barCount: 4,
+    patternId: 'arpeggio',
+    bars: [
+      ['Em', null],
+      ['D', null],
+      ['Bm', null],
+      ['C', null],
+    ],
+    barOverrides: [
+      buildCompoundArpBar(['E2', 'B2', 'E3', 'G3', 'B3', 'E4', 'B3', 'G3', 'E3', 'B2', 'E3', 'G3']),
+      buildCompoundArpBar(['D3', 'A3', 'D4', 'F#4', 'A4', 'F#4', 'D4', 'A3', 'D4', 'F#4', 'D4', 'A3']),
+      buildCompoundArpBar(['B2', 'F#3', 'B3', 'D4', 'F#4', 'D4', 'B3', 'F#3', 'B3', 'D4', 'B3', 'F#3']),
+      buildCompoundArpBar(['C3', 'G3', 'C4', 'E4', 'G4', 'E4', 'C4', 'G3', 'C4', 'E4', 'C4', 'G3']),
     ],
   },
   {
@@ -92,8 +143,10 @@ export interface SavedLoop extends LoopConfig {
 
 export function getDefaultConfig(): LoopConfig {
   const first = LOOP_PRESETS[0]
+  const timeSignature = first.timeSignature ?? '4/4'
   return {
     bpm: first.bpm,
+    timeSignature,
     barCount: first.barCount,
     bars: padBars(first.bars, 16),
     patternId: first.patternId,
@@ -101,18 +154,25 @@ export function getDefaultConfig(): LoopConfig {
     tone: 30,
     reverbWet: 0.2,
     humanize: 35,
-    barOverrides: padBarOverrides(undefined, 16),
+    barOverrides: padBarOverrides(first.barOverrides, 16, getTimeSignatureSpec(timeSignature).stepsPerBar),
   }
 }
 
 export function padBarOverrides(
   overrides: (BarCustomPattern | null)[] | undefined,
   targetLength = 16,
+  stepsPerBar?: number,
 ): (BarCustomPattern | null)[] {
   const result: (BarCustomPattern | null)[] = []
   for (let i = 0; i < targetLength; i++) {
     const item = overrides?.[i]
-    result.push(Array.isArray(item) ? item.slice(0, 16) : null)
+    if (!Array.isArray(item)) {
+      result.push(null)
+    } else if (stepsPerBar !== undefined) {
+      result.push(resizeBarOverride(item, stepsPerBar))
+    } else {
+      result.push(item.slice(0, 16).map((s) => (s ? { ...s } : null)))
+    }
   }
   return result
 }
@@ -136,8 +196,10 @@ export function loadSavedConfig(): LoopConfig {
       Array.isArray(parsed.bars) &&
       typeof parsed.patternId === 'string'
     ) {
+      const timeSignature = isValidTimeSignature(parsed.timeSignature) ? parsed.timeSignature : '4/4'
       return {
         bpm: Math.max(40, Math.min(180, parsed.bpm)),
+        timeSignature,
         barCount: parsed.barCount,
         bars: padBars(parsed.bars, 16),
         patternId: parsed.patternId,
@@ -147,7 +209,11 @@ export function loadSavedConfig(): LoopConfig {
           typeof parsed.reverbWet === 'number' ? Math.max(0, Math.min(0.45, parsed.reverbWet)) : 0.2,
         humanize:
           typeof parsed.humanize === 'number' ? Math.max(0, Math.min(100, parsed.humanize)) : 35,
-        barOverrides: padBarOverrides(parsed.barOverrides, 16),
+        barOverrides: padBarOverrides(
+          parsed.barOverrides,
+          16,
+          getTimeSignatureSpec(timeSignature).stepsPerBar,
+        ),
       }
     }
   } catch {
@@ -172,18 +238,26 @@ export function loadSavedLoops(): SavedLoop[] {
     if (!Array.isArray(parsed)) return []
     return parsed
       .filter((item): item is SavedLoop => Boolean(item && typeof item.id === 'string' && typeof item.name === 'string'))
-      .map((item) => ({
-        ...item,
-        bpm: Math.max(40, Math.min(180, Number(item.bpm) || 96)),
-        barCount: item.barCount === 8 || item.barCount === 16 ? item.barCount : 4,
-        bars: padBars(Array.isArray(item.bars) ? item.bars : [], 16),
-        patternId: typeof item.patternId === 'string' ? item.patternId : 'campfire',
-        volumeDb: typeof item.volumeDb === 'number' ? item.volumeDb : -3,
-        tone: typeof item.tone === 'number' ? Math.max(0, Math.min(100, item.tone)) : 30,
-        reverbWet: typeof item.reverbWet === 'number' ? Math.max(0, Math.min(0.45, item.reverbWet)) : 0.2,
-        humanize: typeof item.humanize === 'number' ? Math.max(0, Math.min(100, item.humanize)) : 35,
-        barOverrides: padBarOverrides(item.barOverrides, 16),
-      }))
+      .map((item) => {
+        const timeSignature = isValidTimeSignature(item.timeSignature) ? item.timeSignature : '4/4'
+        return {
+          ...item,
+          bpm: Math.max(40, Math.min(180, Number(item.bpm) || 96)),
+          timeSignature,
+          barCount: item.barCount === 8 || item.barCount === 16 ? item.barCount : 4,
+          bars: padBars(Array.isArray(item.bars) ? item.bars : [], 16),
+          patternId: typeof item.patternId === 'string' ? item.patternId : 'campfire',
+          volumeDb: typeof item.volumeDb === 'number' ? item.volumeDb : -3,
+          tone: typeof item.tone === 'number' ? Math.max(0, Math.min(100, item.tone)) : 30,
+          reverbWet: typeof item.reverbWet === 'number' ? Math.max(0, Math.min(0.45, item.reverbWet)) : 0.2,
+          humanize: typeof item.humanize === 'number' ? Math.max(0, Math.min(100, item.humanize)) : 35,
+          barOverrides: padBarOverrides(
+            item.barOverrides,
+            16,
+            getTimeSignatureSpec(timeSignature).stepsPerBar,
+          ),
+        }
+      })
   } catch {
     return []
   }
@@ -208,6 +282,7 @@ export function saveUserLoop(name: string, config: LoopConfig): SavedLoop[] {
     name: trimmed,
     savedAt: now,
     bpm: config.bpm,
+    timeSignature: config.timeSignature,
     barCount: config.barCount,
     bars: padBars(config.bars, 16),
     patternId: config.patternId,
@@ -215,7 +290,11 @@ export function saveUserLoop(name: string, config: LoopConfig): SavedLoop[] {
     tone: config.tone,
     reverbWet: config.reverbWet,
     humanize: config.humanize,
-    barOverrides: padBarOverrides(config.barOverrides, 16),
+    barOverrides: padBarOverrides(
+      config.barOverrides,
+      16,
+      getTimeSignatureSpec(config.timeSignature).stepsPerBar,
+    ),
   }
 
   const sameNameIdx = existing.findIndex((l) => l.name.toLowerCase() === trimmed.toLowerCase())
