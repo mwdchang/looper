@@ -1,5 +1,4 @@
 import type { BarCustomStep, BarSlot, ChordSymbol, StrumPattern, StrumStep, TimeSignature } from '../types/looper'
-import { getChordTone } from './chords'
 
 const d = (velocity = 0.8): StrumStep => ({ kind: 'down', velocity })
 const u = (velocity = 0.6): StrumStep => ({ kind: 'up', velocity })
@@ -10,13 +9,6 @@ const a = (arpIndex: number, velocity = 0.68): StrumStep => ({
   arpIndex,
   velocity,
 })
-const ad = (arpDegree: number, velocity = 0.68, arpOctave = 0): StrumStep => ({
-  kind: 'arp',
-  arpDegree,
-  arpOctave,
-  velocity,
-})
-
 export const STRUM_PATTERNS: StrumPattern[] = [
   {
     id: 'campfire',
@@ -45,14 +37,6 @@ export const STRUM_PATTERNS: StrumPattern[] = [
     steps: [b(0.88), null, a(1, 0.66), null, a(2, 0.7), null, a(3, 0.72), null, b(0.82), null, a(2, 0.66), null, a(3, 0.72), null, a(1, 0.64), null],
   },
   {
-    id: 'ramparts-roll',
-    name: 'Ramparts Roll',
-    description: 'Rising triad roll — bass, 3rd, 5th, root octave — inspired by “Ramparts”',
-    // 16th steps:  0     1     2     3     4     5     6     7     8     9     10    11    12    13    14    15
-    // Beat:        1     .     .     .     2     .     .     .     3     .     .     .     4     .     .     .
-    steps: [b(0.88), null, null, null, ad(1, 0.66), null, null, null, ad(2, 0.7), null, null, null, ad(0, 0.72, 1), null, null, null],
-  },
-  {
     id: 'let-ring',
     name: 'Let Ring',
     description: 'Open sustained down-strum on each chord change',
@@ -69,7 +53,6 @@ const COMPOUND_PATTERNS: Record<string, (StrumStep | null)[]> = {
   'pop-8ths': [d(0.86), u(0.54), u(0.56), d(0.84), u(0.54), u(0.56), d(0.86), u(0.54), u(0.56), d(0.84), u(0.54), u(0.58)],
   percussive: [d(0.88), null, u(0.6), x(0.78), null, u(0.62), d(0.84), null, u(0.6), x(0.8), null, u(0.62)],
   arpeggio: [b(0.88), a(1, 0.66), a(2, 0.7), a(3, 0.72), a(2, 0.66), a(1, 0.64), b(0.82), a(1, 0.66), a(2, 0.7), a(3, 0.72), a(2, 0.66), a(1, 0.64)],
-  'ramparts-roll': [b(0.88), ad(1, 0.66), ad(2, 0.7), b(0.82), ad(1, 0.66), ad(0, 0.72, 1), b(0.88), ad(1, 0.66), ad(2, 0.7), b(0.82), ad(1, 0.66), ad(0, 0.72, 1)],
   'let-ring': [d(0.86), null, null, null, null, null, null, null, null, null, null, null],
 }
 
@@ -183,14 +166,9 @@ export function computeStrumEvents(
   }
 
   if (step.kind === 'arp') {
-    let note: string | null
-    if (step.arpDegree !== undefined) {
-      note = getChordTone(voicing, step.arpDegree, step.arpOctave ?? 0)
-    } else {
-      const upperStrings = voicing.length > 1 ? voicing.slice(1) : voicing
-      const idx = Math.min(step.arpIndex ?? 0, upperStrings.length - 1)
-      note = upperStrings[idx]
-    }
+    const upperStrings = voicing.length > 1 ? voicing.slice(1) : voicing
+    const idx = Math.min(step.arpIndex ?? 0, upperStrings.length - 1)
+    const note = upperStrings[idx]
     if (!note) return []
 
     return [

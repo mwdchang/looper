@@ -55,19 +55,6 @@ export const LOOP_PRESETS: LoopPreset[] = [
     ],
   },
   {
-    id: 'ramparts-csharp-minor',
-    name: 'Ramparts Roll (C#m – B – A)',
-    bpm: 165,
-    barCount: 4,
-    patternId: 'ramparts-roll',
-    bars: [
-      ['C#m', null],
-      ['B', null],
-      ['A', null],
-      ['A', null],
-    ],
-  },
-  {
     id: 'maggot-brain',
     name: 'Maggot Brain (Em – D – Bm – C · 12/8)',
     bpm: 52,

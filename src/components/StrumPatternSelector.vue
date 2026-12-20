@@ -33,12 +33,6 @@ function stepBadge(step: StrumStep | null): string {
     case 'bass':
       return 'B'
     case 'arp':
-      if (step.arpDegree !== undefined) {
-        const degrees = [1, 3, 5, 7]
-        const interval =
-          (degrees[step.arpDegree] ?? step.arpDegree + 1) + (step.arpOctave ?? 0) * 7
-        return `${interval}`
-      }
       return `${(step.arpIndex ?? 0) + 1}`
   }
 }

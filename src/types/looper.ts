@@ -18,13 +18,6 @@ export interface StrumStep {
   velocity: number
   /** For 'arp', index into the non-bass voicing strings (0 = lowest upper string). */
   arpIndex?: number
-  /**
-   * For 'arp', select a chord tone by degree instead of string index:
-   * 0 = root, 1 = third (or suspended tone), 2 = fifth, 3 = seventh.
-   */
-  arpDegree?: number
-  /** For chord-degree 'arp', raise the selected tone by this many octaves. */
-  arpOctave?: number
 }
 
 export interface CustomNoteStep {

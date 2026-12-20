@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getChordTone, getGuitarVoicing } from './chords'
+import { getGuitarVoicing } from './chords'
 import {
   computeStrumEvents,
   getActiveChordForStep,
@@ -18,26 +18,6 @@ describe('getGuitarVoicing', () => {
   it('transposes barre voicings for chords outside the open table', () => {
     expect(getGuitarVoicing('Bbmaj7')).toEqual(['A#2', 'F3', 'A3', 'D4', 'F4'])
     expect(getGuitarVoicing('Ebm')).toEqual(['D#3', 'A#3', 'D#4', 'F#4', 'A#4'])
-  })
-})
-
-describe('getChordTone', () => {
-  it('rolls the 3rd, 5th and octave above the bass for Ramparts chords', () => {
-    const csharpMinor = getGuitarVoicing('C#m')!
-    expect(getChordTone(csharpMinor, 0)).toBe('C#4')
-    expect(getChordTone(csharpMinor, 1)).toBe('E4')
-    expect(getChordTone(csharpMinor, 2)).toBe('G#4')
-    expect(getChordTone(csharpMinor, 0, 1)).toBe('C#5')
-
-    const bMajor = getGuitarVoicing('B')!
-    expect(getChordTone(bMajor, 1)).toBe('D#4')
-    expect(getChordTone(bMajor, 2)).toBe('F#4')
-    expect(getChordTone(bMajor, 0, 1)).toBe('B4')
-
-    const aMajor = getGuitarVoicing('A')!
-    expect(getChordTone(aMajor, 1)).toBe('C#4')
-    expect(getChordTone(aMajor, 2)).toBe('E4')
-    expect(getChordTone(aMajor, 0, 1)).toBe('A4')
   })
 })
 
@@ -86,40 +66,7 @@ describe('computeStrumEvents', () => {
     expect(events[0].note).toBe('G#3')
   })
 
-  it('resolves chord-degree arp steps in the octave above the bass', () => {
-    const aMajor = ['A2', 'E3', 'A3', 'C#4', 'E4']
-    const events = computeStrumEvents(
-      aMajor,
-      { kind: 'arp', arpDegree: 0, arpOctave: 1, velocity: 0.7 },
-      1.0,
-      100,
-      fixedRandom,
-    )
-    expect(events).toHaveLength(1)
-    expect(events[0].note).toBe('A4')
-  })
 })
-
-describe('Ramparts Roll pattern', () => {
-  it('rolls bass, 3rd, 5th and root octave for each chord', () => {
-    const pattern = getPatternById('ramparts-roll')
-    const expected: Record<string, string[]> = {
-      'C#m': ['C#3', 'E4', 'G#4', 'C#5'],
-      B: ['B2', 'D#4', 'F#4', 'B4'],
-      A: ['A2', 'C#4', 'E4', 'A4'],
-    }
-
-    for (const [chord, notes] of Object.entries(expected)) {
-      const voicing = getGuitarVoicing(chord)!
-      const played = [0, 4, 8, 12].map((stepIndex) => {
-        const step = pattern.steps[stepIndex]!
-        return computeStrumEvents(voicing, step, 0, 100, () => 0.5, 0)[0]?.note
-      })
-      expect(played).toEqual(notes)
-    }
-  })
-})
-
 
 describe('Time signatures', () => {
   it('exposes step counts and beat multipliers for 4/4, 3/4, 6/8, and 12/8', () => {
