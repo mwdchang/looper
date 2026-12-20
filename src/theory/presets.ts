@@ -29,32 +29,6 @@ function buildCompoundArpBar(notes: string[]): BarCustomPattern {
 
 export const LOOP_PRESETS: LoopPreset[] = [
   {
-    id: 'pop-classic',
-    name: 'Pop Classic (G – D – Em – C)',
-    bpm: 96,
-    barCount: 4,
-    patternId: 'campfire',
-    bars: [
-      ['G', null],
-      ['D', null],
-      ['Em', null],
-      ['C', null],
-    ],
-  },
-  {
-    id: 'indie-folk',
-    name: 'Indie Folk (C – G – Am – F)',
-    bpm: 88,
-    barCount: 4,
-    patternId: 'arpeggio',
-    bars: [
-      ['C', null],
-      ['G', null],
-      ['Am', null],
-      ['F', null],
-    ],
-  },
-  {
     id: 'maggot-brain',
     name: 'Maggot Brain (Em – D – Bm – C · 12/8)',
     bpm: 52,
@@ -133,6 +107,7 @@ export const LOOP_PRESETS: LoopPreset[] = [
 
 const STORAGE_KEY = 'looper.v1.config'
 const SAVED_LOOPS_KEY = 'looper.v1.savedLoops'
+const ACTIVE_LOOP_KEY = 'looper.v1.activeLoop'
 
 export interface SavedLoop extends LoopConfig {
   id: string
@@ -140,15 +115,26 @@ export interface SavedLoop extends LoopConfig {
   savedAt: number
 }
 
+const DEFAULT_LOOP: Pick<LoopPreset, 'bpm' | 'barCount' | 'patternId' | 'bars'> = {
+  bpm: 96,
+  barCount: 4,
+  patternId: 'campfire',
+  bars: [
+    ['G', null],
+    ['D', null],
+    ['Em', null],
+    ['C', null],
+  ],
+}
+
 export function getDefaultConfig(): LoopConfig {
-  const first = LOOP_PRESETS[0]
-  const timeSignature = first.timeSignature ?? '4/4'
+  const timeSignature = '4/4'
   return {
-    bpm: first.bpm,
+    bpm: DEFAULT_LOOP.bpm,
     timeSignature,
-    barCount: first.barCount,
-    bars: padBars(first.bars, 16),
-    patternId: first.patternId,
+    barCount: DEFAULT_LOOP.barCount,
+    bars: padBars(DEFAULT_LOOP.bars, 16),
+    patternId: DEFAULT_LOOP.patternId,
     volumeDb: -3,
     tone: 30,
     reverbWet: 0.2,
@@ -156,7 +142,7 @@ export function getDefaultConfig(): LoopConfig {
     delayFeedback: 0.25,
     delayWet: 0,
     humanize: 35,
-    barOverrides: padBarOverrides(first.barOverrides, 16, getTimeSignatureSpec(timeSignature).stepsPerBar),
+    barOverrides: padBarOverrides(undefined, 16, getTimeSignatureSpec(timeSignature).stepsPerBar),
   }
 }
 
@@ -328,4 +314,24 @@ export function deleteUserLoop(id: string): SavedLoop[] {
   const updated = loadSavedLoops().filter((l) => l.id !== id)
   persistSavedLoops(updated)
   return updated
+}
+
+export function loadActiveLoopId(): string | null {
+  try {
+    return localStorage.getItem(ACTIVE_LOOP_KEY) || null
+  } catch {
+    return null
+  }
+}
+
+export function saveActiveLoopId(id: string | null): void {
+  try {
+    if (id) {
+      localStorage.setItem(ACTIVE_LOOP_KEY, id)
+    } else {
+      localStorage.removeItem(ACTIVE_LOOP_KEY)
+    }
+  } catch {
+    // Ignore storage errors
+  }
 }

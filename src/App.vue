@@ -7,10 +7,13 @@ import StrumPatternSelector from './components/StrumPatternSelector.vue'
 import TransportBar from './components/TransportBar.vue'
 import {
   deleteUserLoop,
+  loadActiveLoopId,
+  LOOP_PRESETS,
   loadSavedConfig,
   loadSavedLoops,
   padBarOverrides,
   padBars,
+  saveActiveLoopId,
   saveConfig,
   saveUserLoop,
   type LoopPreset,
@@ -21,6 +24,7 @@ import type { BarCustomPattern, LoopConfig, PlayheadPosition, TimeSignature } fr
 
 const config = reactive<LoopConfig>(loadSavedConfig())
 const savedLoops = ref<SavedLoop[]>(loadSavedLoops())
+const activeLoopId = ref<string | null>(resolveActiveLoopId(loadActiveLoopId(), savedLoops.value))
 const playhead = ref<PlayheadPosition>({ bar: 0, step: 0, isPlaying: false })
 const isLoadingAudio = ref(false)
 const audioError = ref<string | null>(null)
@@ -30,6 +34,14 @@ const engine = new AcousticGuitarEngine(config, (pos) => {
   playhead.value = pos
 })
 
+function resolveActiveLoopId(id: string | null, loops: SavedLoop[]): string | null {
+  if (!id) return null
+  if (id.startsWith('saved:')) {
+    return loops.some((loop) => `saved:${loop.id}` === id) ? id : null
+  }
+  return LOOP_PRESETS.some((preset) => preset.id === id) ? id : null
+}
+
 watch(
   config,
   (next) => {
@@ -38,6 +50,8 @@ watch(
   },
   { deep: true },
 )
+
+watch(activeLoopId, (id) => saveActiveLoopId(id))
 
 const selectedChord = computed(() => {
   if (!selectedSlot.value) return null
@@ -85,6 +99,7 @@ function applyPreset(preset: LoopPreset) {
     getTimeSignatureSpec(timeSignature).stepsPerBar,
   )
   selectedSlot.value = null
+  activeLoopId.value = preset.id
 }
 
 function setTimeSignature(timeSignature: TimeSignature) {
@@ -97,7 +112,11 @@ function setTimeSignature(timeSignature: TimeSignature) {
 }
 
 function handleSaveLoop(name: string) {
-  savedLoops.value = saveUserLoop(name, config)
+  const updated = saveUserLoop(name, config)
+  savedLoops.value = updated
+  const trimmed = name.trim().toLowerCase()
+  const saved = updated.find((loop) => loop.name.toLowerCase() === trimmed)
+  if (saved) activeLoopId.value = `saved:${saved.id}`
 }
 
 function handleLoadSavedLoop(loop: SavedLoop) {
@@ -120,10 +139,12 @@ function handleLoadSavedLoop(loop: SavedLoop) {
     getTimeSignatureSpec(timeSignature).stepsPerBar,
   )
   selectedSlot.value = null
+  activeLoopId.value = `saved:${loop.id}`
 }
 
 function handleDeleteSavedLoop(id: string) {
   savedLoops.value = deleteUserLoop(id)
+  if (activeLoopId.value === `saved:${id}`) activeLoopId.value = null
 }
 
 function toggleSplit(barIndex: number) {
@@ -212,6 +233,7 @@ onBeforeUnmount(() => {
         :delay-wet="config.delayWet"
         :humanize="config.humanize"
         :saved-loops="savedLoops"
+        :active-loop-id="activeLoopId"
         @toggle-play="togglePlay"
         @update:bpm="config.bpm = $event"
         @update:time-signature="setTimeSignature"

@@ -18,6 +18,7 @@ const props = defineProps<{
   delayWet: number
   humanize: number
   savedLoops: SavedLoop[]
+  activeLoopId: string | null
 }>()
 
 const emit = defineEmits<{
@@ -72,9 +73,7 @@ function handleTapTempo() {
   }
 }
 
-function onPresetChange(event: Event) {
-  const select = event.target as HTMLSelectElement
-  const value = select.value
+function loadLoopFromId(value: string) {
   if (value.startsWith('saved:')) {
     const id = value.slice('saved:'.length)
     const loop = props.savedLoops.find((l) => l.id === id)
@@ -83,7 +82,15 @@ function onPresetChange(event: Event) {
     const preset = LOOP_PRESETS.find((p) => p.id === value)
     if (preset) emit('applyPreset', preset)
   }
-  select.value = ''
+}
+
+function onPresetChange(event: Event) {
+  const value = (event.target as HTMLSelectElement).value
+  if (value) loadLoopFromId(value)
+}
+
+function reloadActiveLoop() {
+  if (props.activeLoopId) loadLoopFromId(props.activeLoopId)
 }
 </script>
 
@@ -157,8 +164,13 @@ function onPresetChange(event: Event) {
         <div class="control-group preset-group">
           <label class="control-label" for="preset-select">Presets &amp; Saved</label>
           <div class="preset-actions">
-            <select id="preset-select" class="preset-select" @change="onPresetChange">
-              <option value="" selected disabled>Load a loop...</option>
+            <select
+              id="preset-select"
+              class="preset-select"
+              :value="activeLoopId ?? ''"
+              @change="onPresetChange"
+            >
+              <option value="" disabled>Load a loop...</option>
               <optgroup v-if="savedLoops.length > 0" label="My Saved Loops">
                 <option v-for="loop in savedLoops" :key="loop.id" :value="`saved:${loop.id}`">
                   {{ loop.name }} ({{ loop.bpm }} BPM · {{ loop.timeSignature }})
@@ -170,6 +182,16 @@ function onPresetChange(event: Event) {
                 </option>
               </optgroup>
             </select>
+            <button
+              v-if="activeLoopId"
+              type="button"
+              class="btn-secondary"
+              title="Reload selected loop"
+              aria-label="Reload selected loop"
+              @click="reloadActiveLoop"
+            >
+              ↻
+            </button>
             <button
               v-if="!isSaving"
               type="button"
