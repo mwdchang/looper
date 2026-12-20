@@ -109,6 +109,9 @@ function handleLoadSavedLoop(loop: SavedLoop) {
   config.volumeDb = loop.volumeDb
   config.tone = loop.tone
   config.reverbWet = loop.reverbWet
+  config.delayTimeMs = loop.delayTimeMs
+  config.delayFeedback = loop.delayFeedback
+  config.delayWet = loop.delayWet
   config.humanize = loop.humanize
   config.bars = padBars(loop.bars, 16)
   config.barOverrides = padBarOverrides(
@@ -204,6 +207,9 @@ onBeforeUnmount(() => {
         :volume-db="config.volumeDb"
         :tone="config.tone"
         :reverb-wet="config.reverbWet"
+        :delay-time-ms="config.delayTimeMs"
+        :delay-feedback="config.delayFeedback"
+        :delay-wet="config.delayWet"
         :humanize="config.humanize"
         :saved-loops="savedLoops"
         @toggle-play="togglePlay"
@@ -213,6 +219,9 @@ onBeforeUnmount(() => {
         @update:volume-db="config.volumeDb = $event"
         @update:tone="config.tone = $event"
         @update:reverb-wet="config.reverbWet = $event"
+        @update:delay-time-ms="config.delayTimeMs = $event"
+        @update:delay-feedback="config.delayFeedback = $event"
+        @update:delay-wet="config.delayWet = $event"
         @update:humanize="config.humanize = $event"
         @apply-preset="applyPreset"
         @save-loop="handleSaveLoop"

@@ -70,7 +70,7 @@ export const LOOP_PRESETS: LoopPreset[] = [
   {
     id: 'maggot-brain',
     name: 'Maggot Brain (Em – D – Bm – C · 12/8)',
-    bpm: 56,
+    bpm: 52,
     timeSignature: '12/8',
     barCount: 4,
     patternId: 'arpeggio',
@@ -81,10 +81,22 @@ export const LOOP_PRESETS: LoopPreset[] = [
       ['C', null],
     ],
     barOverrides: [
-      buildCompoundArpBar(['E2', 'B2', 'E3', 'G3', 'B3', 'E4', 'B3', 'G3', 'E3', 'B2', 'E3', 'G3']),
-      buildCompoundArpBar(['D3', 'A3', 'D4', 'F#4', 'A4', 'F#4', 'D4', 'A3', 'D4', 'F#4', 'D4', 'A3']),
-      buildCompoundArpBar(['B2', 'F#3', 'B3', 'D4', 'F#4', 'D4', 'B3', 'F#3', 'B3', 'D4', 'B3', 'F#3']),
-      buildCompoundArpBar(['C3', 'G3', 'C4', 'E4', 'G4', 'E4', 'C4', 'G3', 'C4', 'E4', 'C4', 'G3']),
+      buildCompoundArpBar([
+        'E3', 'B3', 'E4', 'G4', 'E4', 'B3',
+        'E3', 'B3', 'E4', 'G4', 'E4', 'B3'
+      ]),
+      buildCompoundArpBar([
+        'D3', 'A3', 'D4', 'F#4', 'D4', 'A3', 
+        'D3', 'A3', 'D4', 'F#4', 'D4', 'A3'
+      ]),
+      buildCompoundArpBar([
+        'B2', 'F#3', 'B3', 'D4', 'B3', 'F#3', 
+        'B2', 'F#3', 'B3', 'D4', 'B3', 'F#3'
+      ]),
+      buildCompoundArpBar([
+        'C3', 'G3', 'C4', 'E4', 'C4', 'G3', 
+        'C3', 'G3', 'C4', 'E4', 'C4', 'G3'
+      ]),
     ],
   },
   {
@@ -153,6 +165,9 @@ export function getDefaultConfig(): LoopConfig {
     volumeDb: -3,
     tone: 30,
     reverbWet: 0.2,
+    delayTimeMs: 300,
+    delayFeedback: 0.25,
+    delayWet: 0,
     humanize: 35,
     barOverrides: padBarOverrides(first.barOverrides, 16, getTimeSignatureSpec(timeSignature).stepsPerBar),
   }
@@ -207,6 +222,12 @@ export function loadSavedConfig(): LoopConfig {
         tone: typeof parsed.tone === 'number' ? Math.max(0, Math.min(100, parsed.tone)) : 30,
         reverbWet:
           typeof parsed.reverbWet === 'number' ? Math.max(0, Math.min(0.45, parsed.reverbWet)) : 0.2,
+        delayTimeMs:
+          typeof parsed.delayTimeMs === 'number' ? Math.max(80, Math.min(600, parsed.delayTimeMs)) : 300,
+        delayFeedback:
+          typeof parsed.delayFeedback === 'number' ? Math.max(0, Math.min(0.7, parsed.delayFeedback)) : 0.25,
+        delayWet:
+          typeof parsed.delayWet === 'number' ? Math.max(0, Math.min(0.5, parsed.delayWet)) : 0,
         humanize:
           typeof parsed.humanize === 'number' ? Math.max(0, Math.min(100, parsed.humanize)) : 35,
         barOverrides: padBarOverrides(
@@ -250,6 +271,12 @@ export function loadSavedLoops(): SavedLoop[] {
           volumeDb: typeof item.volumeDb === 'number' ? item.volumeDb : -3,
           tone: typeof item.tone === 'number' ? Math.max(0, Math.min(100, item.tone)) : 30,
           reverbWet: typeof item.reverbWet === 'number' ? Math.max(0, Math.min(0.45, item.reverbWet)) : 0.2,
+          delayTimeMs:
+            typeof item.delayTimeMs === 'number' ? Math.max(80, Math.min(600, item.delayTimeMs)) : 300,
+          delayFeedback:
+            typeof item.delayFeedback === 'number' ? Math.max(0, Math.min(0.7, item.delayFeedback)) : 0.25,
+          delayWet:
+            typeof item.delayWet === 'number' ? Math.max(0, Math.min(0.5, item.delayWet)) : 0,
           humanize: typeof item.humanize === 'number' ? Math.max(0, Math.min(100, item.humanize)) : 35,
           barOverrides: padBarOverrides(
             item.barOverrides,
@@ -289,6 +316,9 @@ export function saveUserLoop(name: string, config: LoopConfig): SavedLoop[] {
     volumeDb: config.volumeDb,
     tone: config.tone,
     reverbWet: config.reverbWet,
+    delayTimeMs: config.delayTimeMs,
+    delayFeedback: config.delayFeedback,
+    delayWet: config.delayWet,
     humanize: config.humanize,
     barOverrides: padBarOverrides(
       config.barOverrides,

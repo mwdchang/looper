@@ -18,6 +18,7 @@ export class AcousticGuitarEngine {
   private eq: Tone.EQ3 | null = null
   private toneFilter: Tone.Filter | null = null
   private compressor: Tone.Compressor | null = null
+  private delay: Tone.FeedbackDelay | null = null
   private reverb: Tone.Reverb | null = null
   private volumeNode: Tone.Volume | null = null
   private limiter: Tone.Limiter | null = null
@@ -41,12 +42,17 @@ export class AcousticGuitarEngine {
       this.limiter = new Tone.Limiter(-1).toDestination()
       this.volumeNode = new Tone.Volume(this.config.volumeDb).connect(this.limiter)
       this.reverb = new Tone.Reverb({ decay: 1.25, wet: this.config.reverbWet }).connect(this.volumeNode)
+      this.delay = new Tone.FeedbackDelay({
+        delayTime: this.config.delayTimeMs / 1000,
+        feedback: this.config.delayFeedback,
+        wet: this.config.delayWet,
+      }).connect(this.reverb)
       this.compressor = new Tone.Compressor({
         threshold: -18,
         ratio: 2.5,
         attack: 0.012,
         release: 0.16,
-      }).connect(this.reverb)
+      }).connect(this.delay)
       this.toneFilter = new Tone.Filter({
         type: 'lowpass',
         frequency: 3200,
@@ -140,6 +146,12 @@ export class AcousticGuitarEngine {
 
     if (this.reverb) {
       this.reverb.wet.rampTo(Math.max(0, Math.min(0.45, this.config.reverbWet)), 0.05)
+    }
+
+    if (this.delay) {
+      this.delay.delayTime.rampTo(Math.max(80, Math.min(600, this.config.delayTimeMs)) / 1000, 0.05)
+      this.delay.feedback.rampTo(Math.max(0, Math.min(0.7, this.config.delayFeedback)), 0.05)
+      this.delay.wet.rampTo(Math.max(0, Math.min(0.5, this.config.delayWet)), 0.05)
     }
   }
 
@@ -275,6 +287,7 @@ export class AcousticGuitarEngine {
     this.eq?.dispose()
     this.toneFilter?.dispose()
     this.compressor?.dispose()
+    this.delay?.dispose()
     this.reverb?.dispose()
     this.volumeNode?.dispose()
     this.limiter?.dispose()

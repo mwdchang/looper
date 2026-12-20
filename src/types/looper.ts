@@ -59,6 +59,12 @@ export interface LoopConfig {
   tone: number
   /** Room reverb wet mix from 0 to 0.45 */
   reverbWet: number
+  /** Delay time in milliseconds from 80 to 600 */
+  delayTimeMs: number
+  /** Delay feedback from 0 to 0.7 */
+  delayFeedback: number
+  /** Delay wet mix from 0 to 0.5 */
+  delayWet: number
   /** 0 = quantized/robotic, 100 = loose human timing & tone variation */
   humanize: number
   /** Optional per-bar strumming or explicit note overrides, indexed by bar */

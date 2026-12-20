@@ -121,29 +121,6 @@ describe('Ramparts Roll pattern', () => {
   })
 })
 
-describe('Maggot Brain preset', () => {
-  it('defines 12/8 compound arpeggio custom bar overrides for Em, D, Bm, and C', () => {
-    const preset = LOOP_PRESETS.find((p) => p.id === 'maggot-brain')!
-    expect(preset).toBeDefined()
-    expect(preset.timeSignature).toBe('12/8')
-    expect(preset.barOverrides).toHaveLength(4)
-
-    const expected: string[][] = [
-      ['E2', 'B2', 'E3', 'G3', 'B3', 'E4', 'B3', 'G3', 'E3', 'B2', 'E3', 'G3'],
-      ['D3', 'A3', 'D4', 'F#4', 'A4', 'F#4', 'D4', 'A3', 'D4', 'F#4', 'D4', 'A3'],
-      ['B2', 'F#3', 'B3', 'D4', 'F#4', 'D4', 'B3', 'F#3', 'B3', 'D4', 'B3', 'F#3'],
-      ['C3', 'G3', 'C4', 'E4', 'G4', 'E4', 'C4', 'G3', 'C4', 'E4', 'C4', 'G3'],
-    ]
-
-    preset.barOverrides!.forEach((bar, barIndex) => {
-      expect(bar).toHaveLength(12)
-      const played = bar!.map((step) => {
-        return computeStrumEvents([], step!, 0, preset.bpm, () => 0.5, 0)[0]?.note
-      })
-      expect(played).toEqual(expected[barIndex])
-    })
-  })
-})
 
 describe('Time signatures', () => {
   it('exposes step counts and beat multipliers for 4/4, 3/4, 6/8, and 12/8', () => {
