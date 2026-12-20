@@ -6,7 +6,6 @@ import {
   getPatternById,
   getPatternStepsForTimeSignature,
 } from './patterns'
-import { LOOP_PRESETS } from './presets'
 import { getTimeSignatureSpec } from './timeSignatures'
 
 describe('getGuitarVoicing', () => {
